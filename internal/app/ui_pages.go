@@ -400,11 +400,10 @@ func (a *app) coverCardFull(name, cover, sub string, play, shuffle, open func(),
 					style.Width(22), style.Height(22), style.Radius(5),
 					style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
 					style.Hover(style.Background(p.hover)),
-					style.Pressed(style.Scale(0.92)),
-					headerBtnTransition,
+					iconButtonFeedback(headerBtnTransition, 0.92),
 				).FocusRing(false).Label(T("More"))
 				more.Children(func() {
-					ui.Icon(iconMore).Style(style.Width(14), style.Height(14), style.TextColor(cardSubColor))
+					buttonGlyph(more, iconMore, 14, style.TextColor(cardSubColor))
 				})
 				more.Menu(menuFn)
 			})
@@ -490,8 +489,9 @@ func (a *app) coverPlayButton(cardHovered *ui.Memo[bool], btnHovered *ui.Signal[
 		style.Pressed(style.Scale(0.93)),
 		coverPlayAnim,
 	).PassThrough(func() bool { return !cardHovered.Get() }).Label(T("Play") + " " + name).FocusRing(false)
-	b.OnHover(func(in bool) { btnHovered.Set(in) })
-	b.Children(func() { ui.Icon(iconPlay).Style(style.Width(14), style.Height(14), style.Margin(0, 0, 0, 1)) })
+	b.Children(func() {
+		buttonGlyphWithHover(b, iconPlay, 14, btnHovered.Set, style.Margin(0, 0, 0, 1))
+	})
 	b.OnClick(func() {
 		play()
 	})

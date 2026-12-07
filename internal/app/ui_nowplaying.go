@@ -847,11 +847,11 @@ func (a *app) radioChip(nameFn func() string) {
 			}
 			return white.Alpha(0.6)
 		}),
-	).FocusRing(false).Label(exitFn).Tooltip(exitFn).OnHover(func(in bool) { hovered.Set(in) })
+	).FocusRing(false).Label(exitFn).Tooltip(exitFn)
 	chip.Children(func() {
 		ui.Icon(iconRadio).Style(style.Width(12), style.Height(12))
 		ui.Text(func() string { return radioLabel(nameFn()) }).Style(style.FontSize(11.5), style.FontWeight(700), style.LetterSpacing(0.3))
-		ui.Icon(iconX).Style(style.Width(11), style.Height(11), style.Opacity(func() float32 {
+		buttonGlyphWithHover(chip, iconX, 11, hovered.Set, style.Opacity(func() float32 {
 			if hovered.Get() {
 				return 1
 			}

@@ -242,15 +242,15 @@ func (a *app) captionSettings(row func(label, desc string, control func())) {
 		ui.DynamicOn(state.Get, func(st int) {
 			switch st {
 			case 1:
-				settingsCapsuleButton(a.pal, "model", T("Cancel"), false, nil, func() {
+				settingsCapsuleButton(a.pal, "model", T("Cancel"), nil, false, nil, func() {
 					a.cancelModelDownload()
 				})
 			case 2:
-				settingsCapsuleButton(a.pal, "model", T("Delete"), false, nil, func() {
+				settingsCapsuleButton(a.pal, "model", T("Delete"), nil, false, nil, func() {
 					a.deleteModel()
 				})
 			default:
-				settingsCapsuleButton(a.pal, "model", T("Download"), true, nil, func() {
+				settingsCapsuleButton(a.pal, "model", T("Download"), nil, true, nil, func() {
 					a.startModelDownload()
 				})
 			}

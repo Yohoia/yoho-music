@@ -101,7 +101,7 @@ func TestHomeFrameBudget(t *testing.T) {
 	}
 }
 
-// Settings and refresh feedback finish after input and schedule no animation with reduced motion.
+// Hover and clicks start icon feedback once, and resting or reducing motion stops frame requests.
 func TestIconButtonMotionFrameBudget(t *testing.T) {
 	for _, reduced := range []bool{false, true} {
 		name := "full-motion"
@@ -114,7 +114,8 @@ func TestIconButtonMotionFrameBudget(t *testing.T) {
 			tt := ui.NewTester(func() {
 				ui.Row().Children(func() {
 					a.headerActionButton(iconSettings, T("Settings"), "settings-trigger", nil, a.openSettings)
-					refreshButton(T("Check for Updates"), func() { checks++ })
+					a.volumeButton(white)
+					settingsCapsuleButton(a.pal, "check-updates", T("Check for Updates"), iconRefresh, true, nil, func() { checks++ })
 				})
 			}, 420, 100)
 			tt.SetReduceMotion(reduced)
@@ -123,17 +124,23 @@ func TestIconButtonMotionFrameBudget(t *testing.T) {
 				t.Fatal("untouched icon buttons request a frame")
 			}
 
-			if err := tt.Hover(T("Settings")); err != nil {
-				t.Fatal(err)
-			}
-			if tt.Animating() == reduced {
-				t.Errorf("settings button animating after hover = %t", tt.Animating())
+			// Volume is a looping effect in Kubai. A pointer that stays over it
+			// must still let this app return to REST after one cycle.
+			for _, label := range []string{T("Settings"), T("Volume"), T("Check for Updates")} {
+				if err := tt.Hover(label); err != nil {
+					t.Fatal(err)
+				}
+				if tt.Animating() == reduced || tt.FrameRequested() == reduced {
+					t.Errorf("%s hover motion = %t, frame requested = %t", label, tt.Animating(), tt.FrameRequested())
+				}
+				tt.Advance(1500 * time.Millisecond)
+				tt.Frame()
+				tt.Advance(time.Second / 60)
+				if tt.FrameRequested() {
+					t.Errorf("%s asks for frames while the pointer stays over it", label)
+				}
 			}
 
-			if err := tt.Hover(T("Check for Updates")); err != nil {
-				t.Fatal(err)
-			}
-			settled(tt)
 			for i := 1; i <= 2; i++ {
 				if err := tt.Click(T("Check for Updates")); err != nil {
 					t.Fatal(err)
@@ -144,13 +151,62 @@ func TestIconButtonMotionFrameBudget(t *testing.T) {
 				if tt.Animating() == reduced {
 					t.Errorf("refresh button animating after click = %t", tt.Animating())
 				}
+				tt.Advance(1500 * time.Millisecond)
+				tt.Frame()
+			}
+			tt.Key(0, ui.KeyEnter)
+			if checks != 3 || tt.Animating() == reduced {
+				t.Errorf("keyboard activation performed %d checks, animating = %t", checks, tt.Animating())
 			}
 
-			settled(tt)
+			tt.Advance(1500 * time.Millisecond)
+			tt.Frame()
+			tt.Advance(time.Second / 60)
 			if tt.FrameRequested() {
 				t.Error("icon buttons request a frame after settling")
 			}
+			if !reduced {
+				if err := tt.Hover(T("Volume")); err != nil {
+					t.Fatal(err)
+				}
+				tt.SetReduceMotion(true)
+				tt.Frame()
+				if tt.FrameRequested() {
+					t.Error("enabling reduced motion left an icon animation running")
+				}
+			}
 		})
+	}
+}
+
+// Each expanded transport icon triggers a cycle, including a shuffle glyph that changes on click.
+func TestPlaybarIconMotionFrameBudget(t *testing.T) {
+	a := newTestApp()
+	tt := ui.NewTester(func() { a.playbarControls(nil) }, 420, 100)
+	for _, label := range []string{
+		T("Previous"), T("Play/Pause"), T("Next"), T("Shuffle"), T("Repeat"),
+		T("Queue"), T("Volume"), T("Collapse Playbar"),
+	} {
+		if err := tt.Hover(label); err != nil {
+			t.Fatal(err)
+		}
+		if !tt.Animating() {
+			t.Errorf("%s did not animate on hover", label)
+		}
+		if label == T("Shuffle") {
+			if err := tt.Click(label); err != nil {
+				t.Fatal(err)
+			}
+			if !a.pl.Shuffle() {
+				t.Error("animation interrupted the shuffle action")
+			}
+		}
+		tt.Advance(1500 * time.Millisecond)
+		tt.Frame()
+		tt.Advance(time.Second / 60)
+		if tt.FrameRequested() {
+			t.Errorf("%s keeps requesting frames", label)
+		}
 	}
 }
 

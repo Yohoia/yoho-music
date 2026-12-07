@@ -331,20 +331,32 @@ func (a *app) accountAvatarButton() {
 			return style.Transparent
 		}),
 		style.Hover(style.Background(p.hover)),
-		style.Pressed(style.Scale(0.94)),
-		headerBtnTransition,
+		iconButtonFeedback(headerBtnTransition, 0.94),
 	).FocusRing(false).Label(T("Sources")).Tooltip(T("Sources")).Expanded(a.accountOpen)
 	trigger.Children(func() {
-		ui.Dynamic(func() {
+		accountImage := ui.NewMemo(func() string {
 			lib := a.libSig.Get()
 			if lib != nil {
 				lib.accountRev.Get()
+				if lib.account != nil {
+					return lib.account.ImageURL
+				}
 			}
-			if lib != nil && lib.account != nil && lib.account.ImageURL != "" {
-				a.avatar(lib.account.ImageURL, 28, p.sidebar)
+			return ""
+		})
+		bmp := yohoAvatar()
+		frame := buttonIconMotion(trigger, func() *ui.SVG {
+			if accountImage.Get() == "" && bmp == nil {
+				return iconUser
+			}
+			return nil
+		}, nil)
+		ui.Dynamic(func() {
+			if url := accountImage.Get(); url != "" {
+				a.avatar(url, 28, p.sidebar)
 				return
 			}
-			if bmp := yohoAvatar(); bmp != nil {
+			if bmp != nil {
 				ui.Image(bmp).Fit(ui.Cover).Style(
 					style.Width(28), style.Height(28), style.Radius(14),
 					style.Background(p.sidebar), style.NoShrink(true),
@@ -355,7 +367,8 @@ func (a *app) accountAvatarButton() {
 				style.Width(28), style.Height(28), style.Radius(14),
 				style.Background(p.sidebar), style.Align(style.Center), style.Justify(style.Center),
 			).Children(func() {
-				ui.Icon(iconUser).Style(style.Width(14), style.Height(14), style.TextColor(p.muted))
+				ui.Icon(func() *ui.SVG { return frame(iconUser) }).
+					Style(style.Width(14), style.Height(14), style.TextColor(p.muted))
 			})
 		})
 	})
@@ -441,7 +454,7 @@ func (a *app) sourceMenuPopover(anchor ui.Element) {
 							style.FocusVisible(style.Background(p.press)),
 						).FocusRing(false)
 						out.Children(func() {
-							ui.Icon(iconSignOut).Style(style.Width(14), style.Height(14), style.TextColor(p.muted))
+							buttonGlyph(out, iconSignOut, 14, style.TextColor(p.muted))
 						})
 						out.OnClick(func() {
 							a.accountOpen.Set(false)
@@ -518,7 +531,7 @@ func (a *app) menuItem(icon *ui.SVG, label, shortcut string) ui.Element {
 		style.FocusVisible(style.Background(p.press)),
 	).FocusRing(false)
 	b.Children(func() {
-		ui.Icon(icon).Style(style.Width(15), style.Height(15), style.TextColor(p.muted))
+		buttonGlyph(b, icon, 15, style.TextColor(p.muted))
 		ui.Text(label).Style(style.FontSize(13), style.TextColor(p.text), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 		if shortcut != "" {
 			ui.Text(shortcut).Style(style.FontSize(12), style.TextColor(p.faint))

@@ -371,7 +371,6 @@ func (a *app) marketSearchField(p palette, key string, query *ui.Signal[string],
 				style.Position(style.Absolute), style.Right(5), style.Top(5),
 			).KeepFocus().FocusRing(false).Label(T("Clear Search"))
 			hovered := ui.NewSignal(false)
-			x.OnHover(func(in bool) { hovered.Set(in) })
 			x.Children(func() {
 				ui.Box().Style(
 					style.Width(14), style.Height(14), style.Radius(7),
@@ -383,7 +382,7 @@ func (a *app) marketSearchField(p palette, key string, query *ui.Signal[string],
 						return p.faint
 					}),
 				).Children(func() {
-					ui.Icon(iconX).Style(style.Width(8), style.Height(8), style.TextColor(p.bg))
+					buttonGlyphWithHover(x, iconX, 8, hovered.Set, style.TextColor(p.bg))
 				})
 			})
 			x.OnClick(func() {
@@ -1619,10 +1618,10 @@ func detailCloseHeader(p palette, onClose func()) {
 			style.Background(p.sidebar),
 			style.Align(style.Center), style.Justify(style.Center),
 			style.Hover(style.Background(p.hover)),
-			style.Pressed(style.Scale(0.92)),
+			withIconMotion(style.Pressed(style.Scale(0.92))),
 		).FocusRing(false).Label(T("Close"))
 		closeBtn.Children(func() {
-			ui.Icon(iconX).Style(style.Width(14), style.Height(14), style.TextColor(p.muted))
+			buttonGlyph(closeBtn, iconX, 14, style.TextColor(p.muted))
 		})
 		closeBtn.OnClick(onClose)
 	})

@@ -320,7 +320,7 @@ func (a *app) browseTitle(sec *music.Section, first, home bool) {
 			).FocusRing(false).Label(T("See All"))
 			more.Children(func() {
 				ui.Text(T("See All")).Style(style.FontSize(13), style.TextColor(a.pal.muted))
-				ui.Icon(iconForward).Style(style.Width(13), style.Height(13), style.TextColor(a.pal.muted))
+				buttonGlyph(more, iconForward, 13, style.TextColor(a.pal.muted))
 			})
 			more.OnClick(func() {
 				a.open(route{page: pageBrowse, id: sec.MorePage})
@@ -345,7 +345,7 @@ func (a *app) homePairedTrackColumns(left, right *music.Section) {
 					).FocusRing(false).Label(T("See All"))
 					more.Children(func() {
 						ui.Text(T("See All")).Style(style.FontSize(12), style.TextColor(p.muted))
-						ui.Icon(iconForward).Style(style.Width(13), style.Height(13), style.TextColor(p.muted))
+						buttonGlyph(more, iconForward, 13, style.TextColor(p.muted))
 					})
 					more.OnClick(func() { a.open(route{page: pageBrowse, id: morePage}) })
 				}

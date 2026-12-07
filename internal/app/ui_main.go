@@ -617,12 +617,10 @@ func (a *app) subNavIconButton(item navItem) {
 			}
 			return s.Of(s.Background(s.Transparent), s.Hover(s.Background(p.hover)))
 		}),
-		s.Pressed(s.Scale(0.94)),
-		headerBtnTransition,
+		iconButtonFeedback(headerBtnTransition, 0.94),
 	).FocusRing(false).Label(item.label).Tooltip(item.label)
 	b.Children(func() {
-		ui.Icon(item.icon).Style(
-			s.Width(14), s.Height(14),
+		buttonGlyph(b, item.icon, 14,
 			s.TextColor(func() s.Color {
 				if selected.Get() {
 					return p.onButton
@@ -653,10 +651,8 @@ func (a *app) headerActionButton(icon *ui.SVG, label, key string, active func() 
 		s.Hover(s.Background(p.hover)),
 		iconButtonFeedback(headerBtnTransition, 0.94),
 	).FocusRing(false).Label(label).Tooltip(label)
-	pose := buttonIconPose(b, icon)
 	b.Children(func() {
-		ui.Icon(icon).Style(
-			s.Width(15), s.Height(15), pose,
+		buttonGlyph(b, icon, 15,
 			s.TextColor(func() s.Color {
 				if isActive() {
 					return p.text
@@ -723,9 +719,8 @@ func (a *app) detailHeader() {
 				s.Hover(s.Background(p.hover)),
 				iconButtonFeedback(headerBtnTransition, 0.94),
 			).FocusRing(false).Label(T("Back")).Tooltip(T("Back"))
-			pose := buttonIconPose(back, iconBack)
 			back.Children(func() {
-				ui.Icon(iconBack).Style(s.Width(14), s.Height(14), s.TextColor(p.muted), pose)
+				buttonGlyph(back, iconBack, 14, s.TextColor(p.muted))
 			})
 			back.OnClick(a.detailBack)
 		})

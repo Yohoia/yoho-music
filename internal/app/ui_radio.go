@@ -338,11 +338,9 @@ func (a *app) radioCard(lib *library) {
 						play := ui.ButtonBase().Key("play").Style(
 							s.Width(56), s.Height(56), s.Align(s.Center), s.Justify(s.Center),
 							s.Radius(999), s.Background(white), s.TextColor(s.Hex("#1d1d1f")),
-							s.Hover(s.Scale(1.05)),
-							s.Pressed(s.Scale(0.92)),
-							radioPlayAnim,
+							withIconMotion(s.Hover(s.Scale(1.05)), s.Pressed(s.Scale(0.92)), radioPlayAnim),
 						).Label(T("Play/Pause"))
-						play.Children(func() { playPause(a.ps.playing.Get, 22) })
+						play.Children(func() { playPause(play, a.ps.playing.Get, 22) })
 						play.OnClick(func() {
 							pl.TogglePlay()
 						})

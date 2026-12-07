@@ -43,8 +43,7 @@ func (a *app) stageStyleButton() {
 	b := ui.ButtonBase().Key("stage-style").Style(
 		mygostyle.Padding(6, 10, 6, 14), mygostyle.Radius(999), mygostyle.Gap(4), mygostyle.Align(mygostyle.Center),
 		mygostyle.Background(bg.Get),
-	).FocusRing(false).Label(T("Stage Style")).Tooltip(T("Stage Style")).
-		OnHover(func(in bool) { hovered.Set(in) })
+	).FocusRing(false).Label(T("Stage Style")).Tooltip(T("Stage Style"))
 	b.Children(func() {
 		ui.Text(func() string {
 			a.settingsRev.Get()
@@ -56,7 +55,7 @@ func (a *app) stageStyleButton() {
 			}
 			return T(label)
 		}).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.TextColor(fg))
-		ui.Icon(iconDown).Style(mygostyle.Width(12), mygostyle.Height(12), mygostyle.TextColor(fg))
+		buttonGlyphWithHover(b, iconDown, 12, hovered.Set, mygostyle.TextColor(fg))
 	})
 	b.Menu(func(m *ui.Menu) {
 		for _, st := range stageStyles {

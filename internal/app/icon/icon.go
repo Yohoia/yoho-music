@@ -11,7 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-//go:embed svg LICENSE-KUBAI-ICONS
+//go:embed svg motion.json LICENSE-KUBAI-ICONS
 var artwork embed.FS
 
 var all = sync.OnceValue(func() map[string]*ui.SVG {

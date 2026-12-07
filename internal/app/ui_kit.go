@@ -250,8 +250,7 @@ var (
 // marks under the pointer and which gives a little as it is pressed.
 func iconButton(icon *ui.SVG, size float32, color style.Color, label string) ui.Element {
 	b := roundButton(size, color, label)
-	pose := buttonIconPose(b, icon)
-	b.Children(func() { ui.Icon(icon).Style(style.Width(size), style.Height(size), pose) })
+	b.Children(func() { buttonGlyph(b, icon, size) })
 	return b
 }
 
@@ -264,10 +263,9 @@ func iconButtonDyn(icon func() *ui.SVG, size float32, color func() style.Color, 
 		style.TextColor(color),
 		style.Background(style.Transparent),
 		style.Hover(style.Background(style.RGBA(128, 128, 128, 0.14))),
-		style.Pressed(style.Scale(0.88)),
-		roundBtnTransition,
+		iconButtonFeedback(roundBtnTransition, 0.88),
 	).Label(label)
-	b.Children(func() { ui.Icon(icon).Style(style.Width(size), style.Height(size)) })
+	b.Children(func() { buttonGlyphDyn(b, icon, size) })
 	return b
 }
 
@@ -275,14 +273,21 @@ func iconButtonDyn(icon func() *ui.SVG, size float32, color func() style.Color, 
 // from one into the other.
 func playButton(playing func() bool, size float32, color style.Color) ui.Element {
 	b := roundButton(size, color, T("Play/Pause"))
-	b.Children(func() { playPause(playing, size) })
+	b.Children(func() { playPause(b, playing, size) })
 	return b
 }
 
 // playPause draws the icon of a button that plays and pauses: as it
 // goes from one to the other, the icon going shrinks and fades as the one
 // coming grows in, with a little spring.
-func playPause(playing func() bool, size float32) {
+func playPause(b ui.Element, playing func() bool, size float32) {
+	glyph := func() *ui.SVG {
+		if playing() {
+			return iconPause
+		}
+		return iconPlay
+	}
+	frame := buttonIconMotion(b, glyph, nil)
 	v := ui.AnimateTo(func() float32 {
 		if playing() {
 			return 1
@@ -290,7 +295,12 @@ func playPause(playing func() bool, size float32) {
 		return 0
 	}, ui.Animation{Spring: ui.SpringOptions{Duration: 240 * time.Millisecond, Bounce: 0.18}})
 	ui.Box().Style(style.Width(size), style.Height(size)).Children(func() {
-		ui.Icon(iconPlay).Style(
+		ui.Icon(func() *ui.SVG {
+			if playing() {
+				return iconPlay
+			}
+			return frame(iconPlay)
+		}).Style(
 			style.Position(style.Absolute), style.Top(0), style.Left(0),
 			style.Width(size), style.Height(size),
 			ui.LiveOpacity(func() float32 {
@@ -305,7 +315,12 @@ func playPause(playing func() bool, size float32) {
 				return style.Transform{Scale: sc}
 			}),
 		)
-		ui.Icon(iconPause).Style(
+		ui.Icon(func() *ui.SVG {
+			if playing() {
+				return frame(iconPause)
+			}
+			return iconPause
+		}).Style(
 			style.Position(style.Absolute), style.Top(0), style.Left(0),
 			style.Width(size), style.Height(size),
 			ui.LiveOpacity(func() float32 {
@@ -495,10 +510,9 @@ func pillButton(icon *ui.SVG, label string, bg, fg style.Color) ui.Element {
 		style.Hover(style.Background(pillHoverColor(bg))),
 		iconButtonFeedback(pillBtnTransition, 0.96),
 	)
-	pose := buttonIconPose(b, icon)
 	b.Children(func() {
 		if icon != nil {
-			ui.Icon(icon).Style(style.Width(14), style.Height(14), pose)
+			buttonGlyph(b, icon, 14)
 		}
 		ui.Text(label).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true))
 	})
@@ -512,13 +526,13 @@ func pillButtonDyn(icon func() *ui.SVG, label func() string, bg, fg style.Color)
 		style.Radius(999), style.Align(style.Center),
 		style.TextColor(fg), style.Background(bg),
 		style.Hover(style.Background(pillHoverColor(bg))),
-		style.Pressed(style.Scale(0.96)),
-		pillBtnTransition,
+		iconButtonFeedback(pillBtnTransition, 0.96),
 	)
 	b.Children(func() {
 		if icon != nil {
+			frame := buttonIconMotion(b, icon, nil)
 			ui.Show(func() bool { return icon() != nil }, func() {
-				ui.Icon(icon).Style(style.Width(14), style.Height(14))
+				ui.Icon(func() *ui.SVG { return frame(icon()) }).Style(style.Width(14), style.Height(14))
 			})
 		}
 		ui.Text(label).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true))

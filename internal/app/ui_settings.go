@@ -406,11 +406,10 @@ func (a *app) settingsNavItem(p palette, sec settingsSection, selected *ui.Memo[
 				style.Hover(style.Background(p.hover)),
 			)
 		}),
-		style.Pressed(style.Scale(0.98)),
-		headerBtnTransition,
+		iconButtonFeedback(headerBtnTransition, 0.98),
 	).FocusRing(false).Label(sec.title)
 	b.Children(func() {
-		ui.Icon(sec.icon).Style(style.Width(15), style.Height(15), style.TextColor(func() style.Color {
+		buttonGlyph(b, sec.icon, 15, style.TextColor(func() style.Color {
 			if selected.Get() {
 				return p.onButton
 			}
@@ -484,7 +483,7 @@ func settingsRowView(p palette, label, desc string, control func()) {
 }
 
 // settingsCapsuleButton builds an achromatic capsule button for the Settings window.
-func settingsCapsuleButton(p palette, key, label string, primary bool, disabled func() bool, onClick func()) {
+func settingsCapsuleButton(p palette, key, label string, glyph *ui.SVG, primary bool, disabled func() bool, onClick func()) {
 	bg, hoverBg, fg := p.sidebar, p.hover, p.text
 	borderW := float32(1)
 	if primary {
@@ -493,12 +492,11 @@ func settingsCapsuleButton(p palette, key, label string, primary bool, disabled 
 	}
 	b := ui.ButtonBase().Key(key).Style(
 		style.Height(32), style.Padding(0, 16), style.Radius(16), style.NoShrink(true),
-		style.Align(style.Center), style.Justify(style.Center),
+		style.Align(style.Center), style.Justify(style.Center), style.Gap(6),
 		style.Background(bg), style.TextColor(fg),
 		style.BorderWidth(borderW), style.BorderColor(p.line),
 		style.Hover(style.Background(hoverBg)),
-		style.Pressed(style.Scale(0.96)),
-		pillBtnTransition,
+		iconButtonFeedback(pillBtnTransition, 0.96),
 	).FocusRing(false).Label(label)
 	if disabled != nil {
 		b.Disabled(disabled).Style(style.Opacity(func() float32 {
@@ -509,6 +507,9 @@ func settingsCapsuleButton(p palette, key, label string, primary bool, disabled 
 		}))
 	}
 	b.Children(func() {
+		if glyph != nil {
+			buttonGlyph(b, glyph, 14)
+		}
 		ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true))
 	})
 	b.OnClick(onClick)
@@ -708,7 +709,7 @@ func (a *app) settingsSections(p palette) []settingsSection {
 			})
 		})
 		row(T("Clear the Cache"), T("Delete all the songs kept here"), func() {
-			settingsCapsuleButton(p, "clear-cache", T("Clear"), false, func() bool { return a.cacheUsed.Get() <= 0 }, func() {
+			settingsCapsuleButton(p, "clear-cache", T("Clear"), nil, false, func() bool { return a.cacheUsed.Get() <= 0 }, func() {
 				a.clearCache()
 			})
 		})
@@ -758,7 +759,7 @@ func (a *app) settingsSections(p palette) []settingsSection {
 					func(v bool) { setUpdateDownloads(v); bump(a.updaterRev) })
 			})
 			row(Tf("Current Version %s", mygo.App.Version()), "", func() {
-				settingsCapsuleButton(p, "check-updates", T("Check for Updates"), true, nil, func() {
+				settingsCapsuleButton(p, "check-updates", T("Check for Updates"), iconRefresh, true, nil, func() {
 					checkForUpdates()
 				})
 			})
@@ -785,7 +786,7 @@ func (a *app) settingsSections(p palette) []settingsSection {
 			})
 		})
 		row(T("Plugins"), T("Browse plugins or connect more music sources."), func() {
-			settingsCapsuleButton(p, "open-plugins", T("Open Plugins"), true, nil, func() {
+			settingsCapsuleButton(p, "open-plugins", T("Open Plugins"), iconStore, true, nil, func() {
 				a.openPlugins()
 			})
 		})

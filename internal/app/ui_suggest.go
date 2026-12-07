@@ -272,7 +272,7 @@ func (a *app) spotlightDialog() {
 						style.Align(style.Center), style.Justify(style.Center),
 						style.Background(p.faint),
 					).Children(func() {
-						ui.Icon(iconX).Style(style.Width(8), style.Height(8), style.TextColor(p.bg))
+						buttonGlyph(x, iconX, 8, style.TextColor(p.bg))
 					})
 				})
 				x.OnClick(func() {

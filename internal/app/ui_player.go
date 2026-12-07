@@ -339,11 +339,10 @@ func (a *app) volumeButton(color style.Color) {
 		style.TextColor(color),
 		style.Background(style.Transparent),
 		style.Hover(style.Background(white.Alpha(0.10))),
-		style.Pressed(style.Scale(0.88)),
-		playbarBtnTransition,
+		iconButtonFeedback(playbarBtnTransition, 0.88),
 	).FocusRing(false).Label(T("Volume"))
 	b.Children(func() {
-		ui.Icon(func() *ui.SVG { return volumeIcon(a.volume.Get()) }).Style(style.Width(16), style.Height(16))
+		buttonGlyphDyn(b, func() *ui.SVG { return volumeIcon(a.volume.Get()) }, 16)
 	})
 	b.OnClick(func() {
 		a.volumeOpen.Set(!a.volumeOpen.Peek())
@@ -368,11 +367,10 @@ func (a *app) volumeButton(color style.Color) {
 			style.TextColor(style.Hex("#d4d4d8")),
 			style.Background(style.Transparent),
 			style.Hover(style.Background(white.Alpha(0.10))),
-			style.Pressed(style.Scale(0.90)),
-			playbarBtnTransition,
+			iconButtonFeedback(playbarBtnTransition, 0.90),
 		).FocusRing(false).Label(T("Mute"))
 		mute.Children(func() {
-			ui.Icon(func() *ui.SVG { return volumeIcon(a.volume.Get()) }).Style(style.Width(16), style.Height(16))
+			buttonGlyphDyn(mute, func() *ui.SVG { return volumeIcon(a.volume.Get()) }, 16)
 		})
 		mute.OnClick(a.toggleMute)
 	}, ui.Placement{Side: ui.SideTop, Offset: 10})
@@ -591,20 +589,20 @@ func playbarButton(key string, tint func() style.Color, label string, action fun
 }
 
 func playbarBtn(key string, icon func() *ui.SVG, size float32, tint func() style.Color, label string, action func()) {
-	playbarButton(key, tint, label, action).Children(func() {
-		ui.Icon(icon).Style(style.Width(size), style.Height(size))
+	b := playbarButton(key, tint, label, action)
+	b.Children(func() {
+		buttonGlyphDyn(b, icon, size)
 	})
 }
 
 func playbarIconBtn(key string, icon *ui.SVG, size float32, tint func() style.Color, label string, action func()) {
-	b := playbarButton(key, tint, label, action)
-	pose := buttonIconPose(b, icon)
-	b.Children(func() { ui.Icon(icon).Style(style.Width(size), style.Height(size), pose) })
+	playbarBtn(key, func() *ui.SVG { return icon }, size, tint, label, action)
 }
 
 func (a *app) playbarPlayBtn(key string, size float32) {
-	playbarButton(key, func() style.Color { return white }, T("Play/Pause"), a.pl.TogglePlay).Children(func() {
-		playPause(a.ps.playing.Get, size)
+	b := playbarButton(key, func() style.Color { return white }, T("Play/Pause"), a.pl.TogglePlay)
+	b.Children(func() {
+		playPause(b, a.ps.playing.Get, size)
 	})
 }
 
@@ -1193,9 +1191,8 @@ func (a *app) playerBar(npCovered *ui.Memo[bool]) {
 			).Material(glass.Blur{Radius: 24}).Draw(func(p *ui.Painter, r ui.Rect) {
 				paintFrostedCapsule(p, r, 25, playbarSurfaceFill, playbarSurfaceBorder, 0.09, 0.01)
 			}).FocusRing(false).Label(T("Add a Music Folder"))
-			pose := buttonIconPose(addPill, iconPlus)
 			addPill.Children(func() {
-				ui.Icon(iconPlus).Style(style.Width(16), style.Height(16), style.TextColor(white), pose)
+				buttonGlyph(addPill, iconPlus, 16, style.TextColor(white))
 				ui.Text(T("Add")).Style(style.FontSize(14.5), style.FontWeight(600), style.TextColor(white), style.SingleLine(true))
 			})
 			addPill.OnClick(a.addMusicFolder)
@@ -1315,9 +1312,8 @@ func (a *app) playerBar(npCovered *ui.Memo[bool]) {
 						).Material(glass.Blur{Radius: 24}).Draw(func(p *ui.Painter, r ui.Rect) {
 							paintFrostedCapsule(p, r, playbarPillRadius, playbarSurfaceFill, playbarSurfaceBorder, 0.09, 0.01)
 						}).FocusRing(false).Label(T("Add a Music Folder"))
-						pose := buttonIconPose(addCircle, iconPlus)
 						addCircle.Children(func() {
-							ui.Icon(iconPlus).Style(style.Width(21), style.Height(21), style.TextColor(white), pose)
+							buttonGlyph(addCircle, iconPlus, 21, style.TextColor(white))
 						})
 						addCircle.OnClick(a.addMusicFolder)
 					})

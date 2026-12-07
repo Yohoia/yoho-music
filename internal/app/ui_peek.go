@@ -197,11 +197,10 @@ func (a *app) peekBody(k peekBodyKey) {
 					s.Width(28), s.Height(28), s.Radius(14),
 					s.Align(s.Center), s.Justify(s.Center),
 					s.Hover(s.Background(p.hover)),
-					s.Pressed(s.Scale(0.92)),
-					headerBtnTransition,
+					iconButtonFeedback(headerBtnTransition, 0.92),
 				).FocusRing(false).Label(T("Back")).Tooltip(T("Back"))
 				back.Children(func() {
-					ui.Icon(iconBack).Style(s.Width(15), s.Height(15), s.TextColor(p.text))
+					buttonGlyph(back, iconBack, 15, s.TextColor(p.text))
 				})
 				back.OnClick(a.popPeek)
 			}
@@ -215,11 +214,10 @@ func (a *app) peekBody(k peekBodyKey) {
 				s.Width(28), s.Height(28), s.Radius(14),
 				s.Align(s.Center), s.Justify(s.Center),
 				s.Hover(s.Background(p.hover)),
-				s.Pressed(s.Scale(0.92)),
-				headerBtnTransition,
+				iconButtonFeedback(headerBtnTransition, 0.92),
 			).FocusRing(false).Label(T("Open")).Tooltip(T("Open"))
 			expand.Children(func() {
-				ui.Icon(iconArrowUpRight).Style(s.Width(14), s.Height(14), s.TextColor(p.muted))
+				buttonGlyph(expand, iconArrowUpRight, 14, s.TextColor(p.muted))
 			})
 			expand.OnClick(func() {
 				a.closePeek()
@@ -234,11 +232,10 @@ func (a *app) peekBody(k peekBodyKey) {
 				s.Width(28), s.Height(28), s.Radius(14),
 				s.Align(s.Center), s.Justify(s.Center),
 				s.Hover(s.Background(p.hover)),
-				s.Pressed(s.Scale(0.92)),
-				headerBtnTransition,
+				iconButtonFeedback(headerBtnTransition, 0.92),
 			).FocusRing(false).Label(T("Close")).Tooltip(T("Close"))
 			closeBtn.Children(func() {
-				ui.Icon(iconX).Style(s.Width(15), s.Height(15), s.TextColor(p.muted))
+				buttonGlyph(closeBtn, iconX, 15, s.TextColor(p.muted))
 			})
 			closeBtn.OnClick(a.closePeek)
 		})
@@ -299,11 +296,10 @@ func (a *app) peekActionCapsules(tracks []music.Track, extra func()) {
 				s.Align(s.Center), s.Justify(s.Center),
 				s.Background(p.button), s.TextColor(p.onButton),
 				s.Hover(s.Background(pillButtonHover)),
-				s.Pressed(s.Scale(0.95)),
-				pillBtnTransition,
+				iconButtonFeedback(pillBtnTransition, 0.95),
 			).FocusRing(false).Label(T("Play"))
 			play.Children(func() {
-				ui.Icon(iconPlay).Style(s.Width(11), s.Height(11))
+				buttonGlyph(play, iconPlay, 11)
 				ui.Text(T("Play")).Style(s.FontSize(12), s.FontWeight(600), s.SingleLine(true))
 			})
 			play.OnClick(func() {
@@ -319,11 +315,10 @@ func (a *app) peekActionCapsules(tracks []music.Track, extra func()) {
 				s.Background(s.Transparent), s.TextColor(p.text),
 				s.BorderWidth(1), s.BorderColor(p.line),
 				s.Hover(s.Background(p.hover)),
-				s.Pressed(s.Scale(0.95)),
-				pillBtnTransition,
+				iconButtonFeedback(pillBtnTransition, 0.95),
 			).FocusRing(false).Label(T("Shuffle"))
 			shuffle.Children(func() {
-				ui.Icon(iconShuffle).Style(s.Width(12), s.Height(12))
+				buttonGlyph(shuffle, iconShuffle, 12)
 				ui.Text(T("Shuffle")).Style(s.FontSize(12), s.FontWeight(500), s.SingleLine(true))
 			})
 			shuffle.OnClick(func() {
