@@ -49,12 +49,44 @@ func (a *app) artistLinks(tr *music.Track, color, hover style.Color, album ...bo
 	}).Style(style.TextColor(color))
 }
 
+// artistLinksPeek renders a track's artists as credits that open the right-side
+// Peek preview drawer instead of navigating away from the current list.
+func (a *app) artistLinksPeek(tr *music.Track, color, hover style.Color) ui.Element {
+	lib := a.trackLib(tr)
+	show := route{page: pageShow, src: lib.id, id: tr.ShowID}
+	links := tr.ShowID != "" && lib.can("show")
+	return ui.RichText(func() {
+		for i, ar := range tr.Artists {
+			if i > 0 {
+				ui.Text(", ")
+			}
+			switch {
+			case links:
+				a.link(ar.Name, color, hover, show)
+			case ar.ID != "" && lib.can("artist"):
+				artist := ar
+				srcID := lib.id
+				a.linkAction(artist.Name, color, hover, func() {
+					a.openPeek(srcID, "artist", artist.ID, artist.Name, artist.ImageURL)
+				})
+			default:
+				ui.Text(ar.Name)
+			}
+		}
+	}).Style(style.TextColor(color))
+}
+
 // link is text in a RichText that opens a page.
 func (a *app) link(text string, color, hover style.Color, r route) {
+	a.linkAction(text, color, hover, func() { a.openPage(r) })
+}
+
+// linkAction is text in a RichText that runs fn when clicked.
+func (a *app) linkAction(text string, color, hover style.Color, fn func()) {
 	ui.Link(text, "").Style(
 		style.TextColor(color),
 		style.Hover(style.TextColor(hover)),
-	).OnClick(func() { a.openPage(r) })
+	).OnClick(fn)
 }
 
 // openPage opens a page in the main window, from wherever a link to it

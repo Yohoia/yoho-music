@@ -144,69 +144,82 @@ func (a *app) showPage() {
 			return
 		}
 		show := d.show
-		a.scrollPage(func() {
-			ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 8, 0)).Children(func() {
-				ui.Box().Style(style.Width(212), style.Height(212), style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
-					a.coverFill(show.ImageURL, 600, 14)
-				})
-				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
-					ui.Text(T("Podcast")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.accent))
-					ui.Text(show.Name).Style(style.FontSize(30), style.FontWeight(800), style.LetterSpacing(-0.6), style.MaxLines(2), style.LineHeight(1.2))
-					// Who publishes it opens their page, if the source has one.
-					ui.RichText(func() {
-						if show.Publisher != "" {
-							if show.PublisherPage != "" {
-								a.link(show.Publisher, p.muted, p.text, route{page: pageBrowse, id: show.PublisherPage})
-							} else {
-								ui.Text(show.Publisher)
-							}
-							if show.EpisodeCount > 0 {
-								ui.Text(" · ")
-							}
-						}
-						if n := show.EpisodeCount; n > 0 {
-							ui.Text(episodeCount(n))
-						}
-					}).Style(style.FontSize(13), style.TextColor(p.muted))
-					if desc := strings.TrimSpace(show.Description); desc != "" {
-						ui.Text(strings.ReplaceAll(desc, "\n", " ")).Style(style.FontSize(12.5), style.TextColor(p.muted), style.MaxLines(2), style.LineHeight(1.45), style.Margin(2, 0, 0, 0))
-					}
-					ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() {
-						pillButton(iconPlay, T("Play"), p.accent, p.onAccent).Key("play").OnClick(func() {
-							a.playEpisodes(d)
+		top, bottom := a.insets()
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			a.collectionBackdrop(show.Name, show.ImageURL)
+			ui.ScrollView().Key(a.route.Peek()).TrackScroll(a.pageScroll).Style(
+				style.Grow(1),
+				style.Padding(top+pageGap, 0, bottom+32, 0),
+			).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
+				collectionWrap(func() {
+					ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 8, 0)).Children(func() {
+						ui.Box().Style(
+							style.Width(heroCoverSize), style.Height(heroCoverSize), style.Radius(14), style.NoShrink(true),
+							style.BorderWidth(1), style.BorderColor(coverBorderTint),
+							style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 24, Color: p.cardShade}),
+						).Children(func() {
+							a.coverFillFallback(show.ImageURL, show.Name, 600, 14)
 						})
-						if a.can("subscribeShow") {
-							pillButtonDyn(
-								func() *ui.SVG {
-									lib.pageRev.Get()
-									if show.Subscribed {
-										return iconCheck
+						ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+							ui.Text(T("Podcast")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.muted))
+							ui.Text(show.Name).Style(style.FontSize(28), style.FontWeight(700), style.LetterSpacing(-0.5), style.MaxLines(2), style.LineHeight(1.2))
+							// Who publishes it opens their page, if the source has one.
+							ui.RichText(func() {
+								if show.Publisher != "" {
+									if show.PublisherPage != "" {
+										a.link(show.Publisher, p.muted, p.text, route{page: pageBrowse, id: show.PublisherPage})
+									} else {
+										ui.Text(show.Publisher)
 									}
-									return iconPlus
-								},
-								func() string {
-									lib.pageRev.Get()
-									if show.Subscribed {
-										return T("Subscribed")
+									if show.EpisodeCount > 0 {
+										ui.Text(" · ")
 									}
-									return T("Subscribe")
-								},
-								p.subtle, p.text,
-							).Key("subscribe").OnClick(func() {
-								a.toggleSubscribe(lib, d)
+								}
+								if n := show.EpisodeCount; n > 0 {
+									ui.Text(episodeCount(n))
+								}
+							}).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.muted))
+							if desc := strings.TrimSpace(show.Description); desc != "" {
+								ui.Text(strings.ReplaceAll(desc, "\n", " ")).Style(style.FontSize(12), style.TextColor(p.muted), style.MaxLines(2), style.LineHeight(1.45), style.Margin(2, 0, 0, 0))
+							}
+							ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() {
+								pillButton(iconPlay, T("Play"), p.button, p.onButton).Key("play").Style(style.Padding(0, 24)).OnClick(func() {
+									a.playEpisodes(d)
+								})
+								if a.can("subscribeShow") {
+									pillButtonDyn(
+										func() *ui.SVG {
+											lib.pageRev.Get()
+											if show.Subscribed {
+												return iconCheck
+											}
+											return iconPlus
+										},
+										func() string {
+											lib.pageRev.Get()
+											if show.Subscribed {
+												return T("Subscribed")
+											}
+											return T("Subscribe")
+										},
+										collectionSubtleBtnBg, p.text,
+									).Key("subscribe").OnClick(func() {
+										a.toggleSubscribe(lib, d)
+									})
+								}
 							})
-						}
+						})
 					})
+					a.section(T("Episodes"))
+					for i := range d.episodes {
+						a.episodeRow(d, i)
+					}
+					a.pageFoot(func() paged { lib.pageRev.Get(); return d.page }, func() { a.loadEpisodes(lib, id) })
+					if d.page.loaded && len(d.episodes) == 0 {
+						a.empty(T("No episodes yet"))
+					}
 				})
 			})
-			a.section(T("Episodes"))
-			for i := range d.episodes {
-				a.episodeRow(d, i)
-			}
-			a.pageFoot(func() paged { lib.pageRev.Get(); return d.page }, func() { a.loadEpisodes(lib, id) })
-			if d.page.loaded && len(d.episodes) == 0 {
-				a.empty(T("No episodes yet"))
-			}
 		})
 	})
 }
@@ -234,7 +247,7 @@ func (a *app) episodeRow(d *showData, i int) {
 		style.Height(60), style.Padding(0, 12, 0, 12), style.Gap(14), style.Radius(8), style.Align(style.Center),
 		style.Background(func() style.Color {
 			if playing.Get() {
-				return p.accent.Alpha(0.08)
+				return collectionActiveRowBg
 			}
 			return style.Transparent
 		}),
@@ -251,13 +264,15 @@ func (a *app) episodeRow(d *showData, i int) {
 		a.cover(cover, 96, 40, 6)
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 			ui.Text(tr.Name).Style(
-				style.FontSize(13.5), style.FontWeight(500), style.SingleLine(true),
-				style.TextColor(func() style.Color {
+				style.FontSize(13.5),
+				style.FontWeight(func() style.Weight {
 					if playing.Get() {
-						return p.accent
+						return 600
 					}
-					return p.text
+					return 500
 				}),
+				style.SingleLine(true),
+				style.TextColor(p.text),
 			)
 			if tr.Published != "" {
 				ui.Text(tr.Published).Style(style.FontSize(12), style.TextColor(p.muted))
@@ -367,8 +382,8 @@ func (a *app) showsPage() {
 					return
 				}
 				ui.Box().Style(
-					style.Dynamic(func() style.Attr { return style.Columns(style.Repeat(a.columns(150), style.Fr(1))) }),
-					style.GapX(20), style.GapY(28),
+					style.Columns(style.Repeat(libraryGridCols, style.Fr(1))),
+					style.GapX(cardColGap), style.GapY(cardRowGap),
 				).Children(func() {
 					for i := range lib.subscribed {
 						a.showCard(&lib.subscribed[i])

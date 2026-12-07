@@ -63,7 +63,11 @@ func (a *app) albumPage() {
 			a.trackSkeleton(s, false, func() { a.playlistHeaderSkeleton(s) })
 			return
 		}
-		a.trackRows(d.album.Tracks, false, func() { a.albumHeader(d) })
+		coverURL := d.album.Album.ImageURL
+		if coverURL == "" && len(d.album.Tracks) > 0 {
+			coverURL = d.album.Tracks[0].Album.ImageURL
+		}
+		a.collectionTrackRows(d.album.Tracks, false, d.album.Album.Name, coverURL, func() { a.albumHeader(d) })
 	})
 }
 
@@ -72,13 +76,21 @@ func (a *app) albumHeader(d *albumData) {
 	lib := a.library
 	al := &d.album.Album
 	tracks := d.album.Tracks
+	coverURL := al.ImageURL
+	if coverURL == "" && len(tracks) > 0 {
+		coverURL = tracks[0].Album.ImageURL
+	}
 	ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 26, 0)).Children(func() {
-		ui.Box().Style(style.Width(212), style.Height(212), style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
-			a.coverFill(al.ImageURL, 600, 14)
+		ui.Box().Style(
+			style.Width(heroCoverSize), style.Height(heroCoverSize), style.Radius(14), style.NoShrink(true),
+			style.BorderWidth(1), style.BorderColor(coverBorderTint),
+			style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 24, Color: p.cardShade}),
+		).Children(func() {
+			a.coverFillFallback(coverURL, al.Name, 600, 14)
 		})
-		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
-			ui.Text(T("Album")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.accent))
-			ui.Text(al.Name).Style(style.FontSize(30), style.FontWeight(800), style.LetterSpacing(-0.6), style.MaxLines(2), style.LineHeight(1.2))
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+			ui.Text(T("Album")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.muted))
+			ui.Text(al.Name).Style(style.FontSize(28), style.FontWeight(700), style.LetterSpacing(-0.5), style.MaxLines(2), style.LineHeight(1.2))
 			ui.RichText(func() {
 				for i, ar := range al.Artists {
 					if i > 0 {
@@ -94,14 +106,17 @@ func (a *app) albumHeader(d *albumData) {
 				if al.Released != "" {
 					meta = append([]string{al.Released}, meta...)
 				}
+				if total := totalDuration(tracks); total > 0 {
+					meta = append(meta, clock(total))
+				}
 				sep := ""
 				if len(al.Artists) > 0 {
 					sep = " · "
 				}
 				ui.Text(sep + strings.Join(meta, " · "))
-			}).Style(style.FontSize(13), style.TextColor(p.muted))
+			}).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.muted))
 			ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() {
-				a.playButtons(tracks)
+				a.collectionPlayButtons(tracks)
 				if a.can("saveAlbum") {
 					pillButtonDyn(
 						func() *ui.SVG {
@@ -118,7 +133,7 @@ func (a *app) albumHeader(d *albumData) {
 							}
 							return TC("Save", "library")
 						},
-						p.subtle, p.text,
+						collectionSubtleBtnBg, p.text,
 					).Key("save-album").OnClick(func() {
 						a.toggleAlbumSaved(lib, d)
 					})
@@ -203,11 +218,11 @@ func (a *app) savedAlbumsPage() {
 	})
 }
 
-// albumGrid shows albums as cards, each opening its page.
+// albumGrid shows albums as 5-column [untitled]-style cards, each opening its page.
 func (a *app) albumGrid(albums []music.Album) {
 	ui.Box().Style(
-		style.Dynamic(func() style.Attr { return style.Columns(style.Repeat(a.columns(156), style.Fr(1))) }),
-		style.GapX(20), style.GapY(28),
+		style.Columns(style.Repeat(libraryGridCols, style.Fr(1))),
+		style.GapX(cardColGap), style.GapY(cardRowGap),
 	).Children(func() {
 		for i := range albums {
 			a.albumCard(&albums[i])
@@ -224,45 +239,57 @@ func artistNames(artists []music.Artist) string {
 	return strings.Join(names, ", ")
 }
 
-// albumCard is an album's cover, lifting under the pointer, over its name
-// and the year it came out.
+// playAlbum loads an album if needed and plays it from the start (or shuffled).
+func (a *app) playAlbum(lib *library, id string, shuffle bool) {
+	if d := lib.albums[id]; d != nil && d.album != nil {
+		if shuffle {
+			a.pl.PlayShuffled(d.album.Tracks)
+		} else {
+			a.pl.PlayQueue(d.album.Tracks, firstPlayable(d.album.Tracks))
+		}
+		return
+	}
+	go func() {
+		al, err := answered(lib.src.Album(id))
+		a.post(func() {
+			if err != nil {
+				a.problem(lib, err, T("Couldn't load this album"))
+				return
+			}
+			d := lib.albums[id]
+			if d == nil {
+				d = &albumData{}
+				lib.albums[id] = d
+				trimCache(lib.albums, 24, id)
+			}
+			d.album = al
+			bump(lib.pageRev)
+			if shuffle {
+				a.pl.PlayShuffled(al.Tracks)
+			} else {
+				a.pl.PlayQueue(al.Tracks, firstPlayable(al.Tracks))
+			}
+		})
+	}()
+}
+
+// albumCard is an [untitled]-style 5-column album card with hover scale 1.02,
+// overhanging play badge, single-line title/subtitle, and ••• menu.
 func (a *app) albumCard(al *music.Album) {
-	p := a.pal
+	lib := a.library
 	id := al.ID
-	hovered := ui.NewSignal(false)
-	card := ui.ButtonBase().Key(id).Style(style.Direction(style.Vertical), style.Gap(10), style.Align(style.Stretch)).FocusRing(false).Label(al.Name)
-	card.OnHover(func(in bool) { hovered.Set(in) })
-	card.Children(func() {
-		art := ui.Box().Style(
-			style.AspectRatio(1), style.Radius(10),
-			style.Dynamic(func() style.Attr {
-				if hovered.Get() {
-					return style.Of(
-						style.Y(-3),
-						style.Shadow(style.BoxShadow{X: 0, Y: 12, Blur: 28, Spread: -6, Color: p.cardShade}),
-					)
-				}
-				return style.Of(
-					style.Y(0),
-					style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: -2, Color: p.cardShade}),
-				)
-			}),
-			cardLiftAnim,
-		)
-		art.Children(func() { a.coverFill(al.ImageURL, 400, 10) })
-		ui.Text(al.Name).Style(style.FontSize(13), style.FontWeight(500), style.MaxLines(2), style.LineHeight(1.35))
-		var meta []string
-		if a.route.Peek().page != pageArtist && len(al.Artists) > 0 {
-			meta = append(meta, artistNames(al.Artists))
-		}
-		if len(al.Released) >= 4 {
-			meta = append(meta, al.Released[:4])
-		}
-		ui.Text(strings.Join(meta, " · ")).Style(style.FontSize(12), style.TextColor(p.muted), style.SingleLine(true), style.Margin(-6, 0, 0, 0))
-	})
-	card.OnClick(func() {
-		if a.can("album") {
-			a.open(route{page: pageAlbum, id: id})
-		}
-	})
+	var meta []string
+	if a.route.Peek().page != pageArtist && len(al.Artists) > 0 {
+		meta = append(meta, artistNames(al.Artists))
+	}
+	if len(al.Released) >= 4 {
+		meta = append(meta, al.Released[:4])
+	}
+	var play, shuffle, open func()
+	if a.can("album") {
+		play = func() { a.playAlbum(lib, id, false) }
+		shuffle = func() { a.playAlbum(lib, id, true) }
+		open = func() { a.open(route{page: pageAlbum, id: id}) }
+	}
+	a.coverCardFull(al.Name, al.ImageURL, strings.Join(meta, " · "), play, shuffle, open, nil).Key(id)
 }

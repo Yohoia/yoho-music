@@ -38,18 +38,28 @@ func TestArtistNameOpensTheirPage(t *testing.T) {
 
 	tt.Advance(time.Second)
 	tt.Frame()
-	// Their name, at the start of the line it fills.
+	// Their name, at the start of the line it fills, opens the Peek preview drawer
+	// without playing the song; Open (↗) navigates to their full page.
 	r, ok := tt.Find("丙")
 	if !ok {
 		t.Fatal("no artist in the row")
 	}
 	tt.ClickAt(ui.Point{X: r.X + 4, Y: r.Y + r.H/2})
+	tt.Advance(time.Second)
 	tt.Frame()
-	if a.route.Peek() != (route{page: pageArtist, src: "fake", id: "13"}) {
-		t.Fatalf("a row's artist opened %+v", a.route.Peek())
+	if st := a.peek.Peek(); !st.open || st.current.kind != "artist" || st.current.id != "13" {
+		t.Fatalf("a row's artist opened peek %+v", st)
 	}
 	if cur := a.pl.Current(); cur == nil || cur.ID != duet.ID {
 		t.Errorf("a click on a row's artist played %+v", cur)
+	}
+	if err := tt.Click("Open"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	tt.Frame()
+	if a.peek.Peek().open || a.route.Peek() != (route{page: pageArtist, src: "fake", id: "13"}) {
+		t.Fatalf("expanding peek opened %+v (peek open %v)", a.route.Peek(), a.peek.Peek().open)
 	}
 
 	// Back goes to the artist before.

@@ -153,8 +153,8 @@ func (a *app) searchPage() {
 			switch r.kind {
 			case music.SearchArtists:
 				ui.Box().Style(
-					style.Dynamic(func() style.Attr { return style.Columns(style.Repeat(a.columns(132), style.Fr(1))) }),
-					style.GapX(20), style.GapY(28),
+					style.Columns(style.Repeat(libraryGridCols, style.Fr(1))),
+					style.GapX(cardColGap), style.GapY(cardRowGap),
 				).Children(func() {
 					for i := range res.Artists {
 						a.artistCard(&res.Artists[i])
@@ -164,8 +164,8 @@ func (a *app) searchPage() {
 				a.albumGrid(res.Albums)
 			case music.SearchPlaylists:
 				ui.Box().Style(
-					style.Dynamic(func() style.Attr { return style.Columns(style.Repeat(a.columns(156), style.Fr(1))) }),
-					style.GapX(20), style.GapY(28),
+					style.Columns(style.Repeat(libraryGridCols, style.Fr(1))),
+					style.GapX(cardColGap), style.GapY(cardRowGap),
 				).Children(func() {
 					for i := range res.Playlists {
 						a.playlistCard(&res.Playlists[i])
@@ -237,13 +237,20 @@ func (a *app) artistCard(ar *music.Artist) {
 			style.AspectRatio(1), style.Radius(999),
 			style.Dynamic(func() style.Attr {
 				if hovered.Get() {
-					return style.Shadow(style.BoxShadow{X: 0, Y: 12, Blur: 28, Spread: -6, Color: p.cardShade})
+					return style.Of(
+						style.Scale(1.02),
+						style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 16, Color: p.cardShade}),
+					)
 				}
-				return style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: -2, Color: p.cardShade})
+				return style.Of(
+					style.Scale(1),
+					style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Color: style.Transparent}),
+				)
 			}),
+			cardLiftAnim,
 		)
-		art.Children(func() { a.coverFill(ar.ImageURL, 400, 999) })
-		ui.Text(ar.Name).Style(style.FontSize(13), style.FontWeight(500), style.SingleLine(true), style.AlignSelf(style.Center))
+		art.Children(func() { a.coverFillFallback(ar.ImageURL, ar.Name, 400, 999) })
+		ui.Text(ar.Name).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(cardTitleColor), style.SingleLine(true), style.AlignSelf(style.Center))
 	})
 	card.OnClick(func() {
 		if a.can("artist") {

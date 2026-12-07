@@ -235,6 +235,7 @@ type app struct {
 	query      *ui.Signal[string]
 	searchOpen *ui.Signal[bool] // Spotlight search modal shows
 	quick      quickSearchState // debounced live results for Spotlight search
+	peek       *ui.Signal[peekState] // right-side artist/album preview drawer
 
 	settingsPage      *ui.Signal[string] // the settings' page that shows
 	settingsQuery     *ui.Signal[string] // what's searched for in the settings
@@ -320,6 +321,7 @@ func newApp() *app {
 		settingsScroll:  ui.NewScrollState(),
 		query:           ui.NewSignal(""),
 		searchOpen:      ui.NewSignal(false),
+		peek:            ui.NewSignalFunc(peekState{}, peekEqual),
 		settingsPage:    ui.NewSignal(""),
 		settingsQuery:   ui.NewSignal(""),
 		nowPlaying:      ui.NewSignal(false),

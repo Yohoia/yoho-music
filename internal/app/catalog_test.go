@@ -502,12 +502,13 @@ func TestSubscribeSignedOut(t *testing.T) {
 	}
 }
 
-// A song row's album opens its page, not playing the song as the row's
-// click would.
+// A song row's album opens the Peek preview drawer without playing the song,
+// and Open (↗) navigates to the album's full page.
 func TestAlbumLinkInRow(t *testing.T) {
 	a := newTestApp()
 	tr := music.Track{ID: "2", Name: "起风了", Artists: []music.Artist{{ID: "13", Name: "丙"}}, Album: music.Album{ID: "8", Name: "迷跡波"}, Duration: 200000}
 	a.artists["13"] = &artistData{page: &music.ArtistPage{Artist: music.Artist{ID: "13", Name: "丙"}, Tracks: []music.Track{tr}}}
+	a.albums["8"] = &albumData{album: &music.AlbumPage{Album: music.Album{ID: "8", Name: "迷跡波"}, Tracks: []music.Track{tr}}}
 	a.open(route{page: pageArtist, id: "13"})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
@@ -517,9 +518,18 @@ func TestAlbumLinkInRow(t *testing.T) {
 		t.Fatal("no album")
 	}
 	tt.ClickAt(ui.Point{X: r.X + 8, Y: r.Y + r.H/2})
+	tt.Advance(time.Second)
 	tt.Frame()
-	if a.route.Peek() != (route{page: pageAlbum, src: "fake", id: "8"}) || a.pl.Current() != nil {
-		t.Fatalf("opened %+v, playing %+v", a.route.Peek(), a.pl.Current())
+	if st := a.peek.Peek(); !st.open || st.current.kind != "album" || st.current.id != "8" || a.pl.Current() != nil {
+		t.Fatalf("peek %+v, playing %+v", st, a.pl.Current())
+	}
+	if err := tt.Click("Open"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	tt.Frame()
+	if a.peek.Peek().open || a.route.Peek() != (route{page: pageAlbum, src: "fake", id: "8"}) {
+		t.Fatalf("opened %+v (peek open %v)", a.route.Peek(), a.peek.Peek().open)
 	}
 }
 

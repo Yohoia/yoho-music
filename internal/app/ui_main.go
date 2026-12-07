@@ -122,7 +122,7 @@ func (a *app) view() {
 		a.syncWindows()
 	})
 
-	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(p.bg))
+	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(p.sidebar))
 	// Space plays and pauses wherever the focus is, as in Music, except while
 	// typing in Spotlight search.
 	root.OnKey(func(ev ui.KeyEvent) bool {
@@ -139,16 +139,37 @@ func (a *app) view() {
 	npCovered := ui.NewMemo(func() bool {
 		return npOpen.Get() && a.npT.Get() >= 1 && a.npShift.Get() == 0 && !a.npHeld.Get()
 	})
+	peekOpen := ui.NewMemo(func() bool { return a.peek.Get().open })
 
 	root.Children(func() {
 		ui.Show(func() bool { return !npCovered.Get() }, func() {
 			// Keyed so opening/closing popovers keeps page state and bottom edge transitions.
-			ui.Box().Key("main").Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(p.bg)).Children(func() {
+			// Pushes back with a 280ms EaseOut depth effect while the Peek drawer is open.
+			ui.Box().Key("main").Style(
+				s.Width(s.Fill), s.Height(s.Fill), s.Background(p.bg),
+				s.Dynamic(func() s.Attr {
+					if peekOpen.Get() {
+						return s.Of(
+							s.Radius(16),
+							s.Opacity(0.72),
+							s.Pose(s.Transform{Scale: 0.965, X: -18}),
+							s.Overflow(s.Clip),
+						)
+					}
+					return s.Of(
+						s.Radius(0),
+						s.Opacity(1),
+						s.Pose(s.Transform{Scale: 1, X: 0}),
+					)
+				}),
+				peekStageAnim,
+			).AccessHidden(peekOpen).Children(func() {
 				a.content()
 				a.floatingHeader()
 				a.playerBar(npCovered)
 			})
 		})
+		a.peekOverlay()
 		a.nowPlayingLayer(npOpen)
 	})
 	a.spotlightDialog()
@@ -196,6 +217,7 @@ func (a *app) openSpotlight() {
 		return
 	}
 	a.nowPlaying.Set(false)
+	a.closePeek()
 	a.accountOpen.Set(false)
 	a.searchOpen.Set(true)
 	ui.Flush()
@@ -213,6 +235,9 @@ func (a *app) shortcuts() {
 	ui.Shortcut(ui.Cmd, ui.KeyF, a.openSpotlight)
 	ui.Show(func() bool { return !a.searchOpen.Get() }, func() {
 		ui.Shortcut(0, ui.KeySlash, a.openSpotlight)
+	})
+	ui.Show(func() bool { return a.peek.Get().open }, func() {
+		ui.Shortcut(0, ui.KeyEscape, a.closePeek)
 	})
 	ui.Show(a.nowPlaying, func() {
 		ui.Shortcut(0, ui.KeyEscape, func() { a.nowPlaying.Set(false) })
@@ -236,6 +261,7 @@ func (a *app) shortcuts() {
 // source makes that source the active one.
 func (a *app) open(r route) {
 	a.nowPlaying.Set(false)
+	a.closePeek()
 	cur := a.route.Peek()
 	if r.src == "" {
 		r.src = cur.src
@@ -326,6 +352,10 @@ func (a *app) load(r route) {
 func (a *app) back() {
 	if a.nowPlaying.Peek() {
 		a.nowPlaying.Set(false)
+		return
+	}
+	if a.peek.Peek().open {
+		a.popPeek()
 		return
 	}
 	if len(a.history) == 0 {
@@ -638,12 +668,29 @@ func (a *app) headerActionButton(icon *ui.SVG, label, key string, active func() 
 	return b
 }
 
+func isCollectionRoute(p pageKind) bool {
+	switch p {
+	case pageAlbum, pagePlaylist, pageShow, pageLiked:
+		return true
+	}
+	return false
+}
+
 func (a *app) detailHeader() {
 	c := ui.Current()
 	sz := c.Size()
 	tb := c.TitleBar()
 	p := a.pal
-	paperWrap(func() {
+	isCol := ui.NewMemo(func() bool { return isCollectionRoute(a.route.Get().page) })
+	ui.Column().Style(
+		s.AlignSelf(s.Center),
+		s.Dynamic(func() s.Attr {
+			if isCol.Get() {
+				return s.Of(s.Width(s.Percent(collectionWidthPercent)), s.MaxWidth(collectionMaxWidth))
+			}
+			return s.Width(s.Percent(paperWidthPercent))
+		}),
+	).Children(func() {
 		ui.Row().Key("detail-header").Style(
 			s.Width(s.Fill),
 			s.Height(60),
@@ -654,8 +701,11 @@ func (a *app) detailHeader() {
 				}
 				leftInset := tb.Get().Left
 				margin := paperMarginX(sz.Get().Width)
+				if isCol.Get() {
+					margin = collectionMarginX(sz.Get().Width)
+				}
 				clearance := max(float32(84), leftInset+12)
-				// In narrow windows the 78% column can reach under macOS traffic lights.
+				// In narrow windows the centered column can reach under macOS traffic lights.
 				if margin < clearance && (leftInset > 0 || sz.Get().Width > 0) {
 					if tb.Get().Left > 0 || (tb.Get().Height == 0 && margin < 84) {
 						return s.PaddingTop(24)
@@ -763,22 +813,25 @@ func (a *app) playlistsPage() {
 					return
 				}
 				if len(lib.mine) > 0 {
-					ui.Text(T("My Playlists")).Style(s.FontSize(15), s.FontWeight(600), s.TextColor(p.text), s.Margin(0, 0, 14, 0))
+					ui.Text(T("My Playlists")).Style(s.FontSize(16), s.FontWeight(600), s.TextColor(p.text), s.Margin(0, 0, 14, 0))
 					ui.Box().Style(
-						s.Dynamic(func() s.Attr { return s.Columns(s.Repeat(a.columns(168), s.Fr(1))) }),
-						s.GapX(20), s.GapY(28),
+						s.Columns(s.Repeat(libraryGridCols, s.Fr(1))),
+						s.GapX(cardColGap), s.GapY(cardRowGap),
 					).Children(func() {
 						for i := range lib.mine {
 							pl := lib.mine[i]
-							card := a.coverCard(pl.Name, pl.ImageURL, playlistLine(&pl), func() {
-								a.loadPlaylist(lib, pl.ID, true)
-							}, func() {
-								a.open(route{page: pagePlaylist, id: pl.ID})
-							}).Key(pl.ID)
+							plCopy := pl
+							var extra func(*ui.Menu)
 							if !pl.Fixed && k.hasMineMenu {
-								plCopy := pl
-								card.ContextMenu(func(m *ui.Menu) { a.playlistMenu(m, &plCopy) })
+								extra = func(m *ui.Menu) { a.playlistMenu(m, &plCopy) }
 							}
+							a.coverCardFull(pl.Name, pl.ImageURL, playlistLine(&pl), func() {
+								a.loadPlaylist(lib, plCopy.ID, true)
+							}, func() {
+								a.shufflePlaylist(lib, plCopy.ID)
+							}, func() {
+								a.open(route{page: pagePlaylist, id: plCopy.ID})
+							}, extra).Key(pl.ID)
 						}
 					})
 				}
@@ -786,26 +839,29 @@ func (a *app) playlistsPage() {
 					dashedDivider(p.line).Style(s.Margin(24, 0, 20, 0))
 				}
 				if len(lib.saved) > 0 {
-					ui.Text(T("Saved Playlists")).Style(s.FontSize(15), s.FontWeight(600), s.TextColor(p.text), s.Margin(0, 0, 14, 0))
+					ui.Text(T("Saved Playlists")).Style(s.FontSize(16), s.FontWeight(600), s.TextColor(p.text), s.Margin(0, 0, 14, 0))
 					ui.Box().Style(
-						s.Dynamic(func() s.Attr { return s.Columns(s.Repeat(a.columns(168), s.Fr(1))) }),
-						s.GapX(20), s.GapY(28),
+						s.Columns(s.Repeat(libraryGridCols, s.Fr(1))),
+						s.GapX(cardColGap), s.GapY(cardRowGap),
 					).Children(func() {
 						for i := range lib.saved {
 							pl := lib.saved[i]
-							card := a.coverCard(pl.Name, pl.ImageURL, playlistLine(&pl), func() {
-								a.loadPlaylist(lib, pl.ID, true)
-							}, func() {
-								a.open(route{page: pagePlaylist, id: pl.ID})
-							}).Key(pl.ID)
+							plCopy := pl
+							var extra func(*ui.Menu)
 							if k.hasSavedMenu {
-								plCopy := pl
-								card.ContextMenu(func(m *ui.Menu) {
+								extra = func(m *ui.Menu) {
 									m.Item(T("Remove from Saved")).OnClick(func() {
 										a.toggleSaved(plCopy)
 									})
-								})
+								}
 							}
+							a.coverCardFull(pl.Name, pl.ImageURL, playlistLine(&pl), func() {
+								a.loadPlaylist(lib, plCopy.ID, true)
+							}, func() {
+								a.shufflePlaylist(lib, plCopy.ID)
+							}, func() {
+								a.open(route{page: pagePlaylist, id: plCopy.ID})
+							}, extra).Key(pl.ID)
 						}
 					})
 				}

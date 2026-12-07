@@ -176,8 +176,8 @@ func (a *app) stationsPage() {
 				}
 				a.section(T("Stations"))
 				ui.Box().Style(
-					s.Dynamic(func() s.Attr { return s.Columns(s.Repeat(a.columns(156), s.Fr(1))) }),
-					s.GapX(20), s.GapY(28),
+					s.Columns(s.Repeat(libraryGridCols, s.Fr(1))),
+					s.GapX(cardColGap), s.GapY(cardRowGap),
 				).Children(func() {
 					for i := range lib.stations {
 						a.stationCard(&lib.stations[i])

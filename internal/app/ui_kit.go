@@ -127,6 +127,46 @@ var (
 		style.Hex("#ebebee"),
 		style.Hex("#2e2e33"),
 	)
+	collectionActiveRowBg = style.LightDark(
+		style.RGBA(255, 255, 255, 0.58),
+		style.RGBA(255, 255, 255, 0.10),
+	)
+	collectionSubtleBtnBg = style.LightDark(
+		style.RGBA(255, 255, 255, 0.62),
+		style.RGBA(255, 255, 255, 0.10),
+	)
+	collectionSubtleBtnHover = style.LightDark(
+		style.RGBA(255, 255, 255, 0.78),
+		style.RGBA(255, 255, 255, 0.16),
+	)
+	cardTitleColor = style.LightDark(
+		style.Hex("#191919"),
+		darkPalette.text,
+	)
+	cardSubColor = style.LightDark(
+		style.Hex("#a6a6a6"),
+		darkPalette.muted,
+	)
+	playBadgeBg = style.LightDark(
+		style.Hex("#191919"),
+		style.Hex("#f4f4f5"),
+	)
+	playBadgeInk = style.LightDark(
+		style.Hex("#ffffff"),
+		style.Hex("#141416"),
+	)
+	coverBorderTint = style.LightDark(
+		style.RGBA(9, 9, 11, 0.06),
+		style.RGBA(255, 255, 255, 0.10),
+	)
+	collectionBackdropVeil = ui.LinearGradient{
+		Angle: 180,
+		Stops: []ui.GradientStop{
+			{Color: style.LightDark(style.RGBA(255, 255, 255, 0.66), style.RGBA(21, 21, 23, 0.62)), At: 0},
+			{Color: style.LightDark(style.RGBA(255, 255, 255, 0.88), style.RGBA(21, 21, 23, 0.84)), At: 0.72},
+			{Color: style.LightDark(style.RGBA(255, 255, 255, 0.98), style.RGBA(21, 21, 23, 0.96)), At: 1},
+		},
+	}
 )
 
 // useAccent applies the achromatic ink/paper palette to a MyGo theme.
@@ -269,6 +309,8 @@ func pillHoverColor(bg style.Color) style.Color {
 		return pillButtonHover
 	case appPalette.subtle:
 		return pillSubtleHover
+	case collectionSubtleBtnBg:
+		return collectionSubtleBtnHover
 	default:
 		return bg.Mix(style.RGB(255, 255, 255), 0.12)
 	}
@@ -276,6 +318,12 @@ func pillHoverColor(bg style.Color) style.Color {
 
 // paperWidthPercent is the centered fluid width of the paper content column.
 const paperWidthPercent = 78
+
+const (
+	// collectionWidthPercent and collectionMaxWidth bound collection detail pages (albums, playlists, shows).
+	collectionWidthPercent = 84
+	collectionMaxWidth     = 920
+)
 
 // paperWrap centers content in a 78%-wide paper column matching the floating header.
 func paperWrap(children func()) ui.Element {
@@ -291,6 +339,81 @@ func paperMarginX(winWidth float32) float32 {
 		return 0
 	}
 	return winWidth * (100 - paperWidthPercent) / 200
+}
+
+// collectionContentWidth returns the width of the centered 84% (max 920pt) collection column.
+func collectionContentWidth(winWidth float32) float32 {
+	if winWidth <= 0 {
+		return 0
+	}
+	return min(float32(collectionMaxWidth), winWidth*collectionWidthPercent/100)
+}
+
+// collectionMarginX returns the horizontal margin outside the centered collection column.
+func collectionMarginX(winWidth float32) float32 {
+	if winWidth <= 0 {
+		return 0
+	}
+	return max(0, (winWidth-collectionContentWidth(winWidth))/2)
+}
+
+// collectionWrap centers collection detail content in an 84%-wide (max 920pt) column.
+func collectionWrap(children func()) ui.Element {
+	return ui.Column().Style(
+		style.Width(style.Percent(collectionWidthPercent)),
+		style.MaxWidth(collectionMaxWidth),
+		style.AlignSelf(style.Center),
+	).Children(children)
+}
+
+// collectionBackdrop paints a full-bleed blurred cover texture (reusing artwork.backdrop
+// when available, or a deterministic diagonal gradient when no cover exists) under a
+// paper-colored vertical veil so collection pages feel atmospheric without hurting GPU cost.
+func (a *app) collectionBackdrop(title, coverURL string) {
+	ui.Box().Key("collection-backdrop").Style(
+		style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
+		style.Overflow(style.Clip),
+	).PassThrough(true).Children(func() {
+		if coverURL == "" {
+			ui.Box().Style(
+				style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
+				ui.GradientFill(coverGradientFor(title)),
+				style.Opacity(0.34),
+			).PassThrough(true)
+		} else {
+			key := sized(coverURL, 600)
+			if art := a.art.get(key, true); art != nil && art.backdrop != nil {
+				ui.Image(art.backdrop).Fit(ui.Cover).Style(
+					style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
+				).PassThrough(true)
+			} else {
+				bmp := ui.NewMemo(func() *ui.Bitmap { return backdrop(a.art.watch(key, true)) })
+				in := ui.AnimateTo(func() float32 {
+					if bmp.Get() != nil {
+						return 1
+					}
+					return 0
+				}, artFade)
+				ui.Show(func() bool { return in.Get() < 1 }, func() {
+					ui.Box().Style(
+						style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
+						ui.GradientFill(coverGradientFor(title)),
+						ui.LiveOpacity(func() float32 { return 0.30 * (1 - in.Get()) }),
+					).PassThrough(true)
+				})
+				ui.Show(func() bool { return bmp.Get() != nil }, func() {
+					ui.Image(func() ui.ImageSource { return bmp.Get() }).Fit(ui.Cover).Style(
+						style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
+						ui.LiveOpacity(in),
+					).PassThrough(true)
+				})
+			}
+		}
+		ui.Box().Style(
+			style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
+			ui.GradientFill(collectionBackdropVeil),
+		).PassThrough(true)
+	})
 }
 
 // dashedDivider draws a 1px horizontal dashed rule (4pt solid + 4pt gap).

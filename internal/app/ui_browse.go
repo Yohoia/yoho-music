@@ -139,8 +139,11 @@ type rowKind int
 
 const (
 	rowFeature rowKind = iota
+	rowDivider
 	rowTitle
 	rowTrack
+	rowPairedTracks
+	rowHomeTracks
 	rowAlbums
 	rowArtists
 	rowPlaylists
@@ -150,28 +153,66 @@ const (
 	rowEmpty
 )
 
+func isHomeTrackColumn(sec *music.Section) bool {
+	return sec.Title != "" &&
+		len(sec.Albums)+len(sec.Artists)+len(sec.Playlists)+len(sec.Shows)+len(sec.Stations)+len(sec.Links) == 0 &&
+		(len(sec.Tracks) > 0 || sec.Empty != "")
+}
+
 // browseLayout lays out page in rows. The first section of Home, if tracks, is
-// the card that leads it.
+// the card that leads it; consecutive track sections on Home pair into two
+// columns, and distinct sections are separated by dashed dividers.
 func browseLayout(page *music.Browse, pageID string, cols int) []browseRow {
 	var rows []browseRow
+	home := pageID == ""
+	emitted := false
 	cards := func(kind rowKind, s, n int) {
 		for from := 0; from < n; from += cols {
 			rows = append(rows, browseRow{kind, s, from, min(from+cols, n)})
 		}
 	}
-	for s := range page.Sections {
+	for s := 0; s < len(page.Sections); s++ {
 		sec := &page.Sections[s]
-		if s == 0 && pageID == "" && len(sec.Tracks) > 0 {
+		if s == 0 && home && len(sec.Tracks) > 0 {
 			rows = append(rows, browseRow{rowFeature, s, 0, 0})
+			emitted = true
 			if len(sec.Albums)+len(sec.Artists)+len(sec.Playlists)+len(sec.Shows)+len(sec.Stations)+len(sec.Links) == 0 {
 				continue
 			}
-		} else if sec.Title != "" || sec.MorePage != "" {
+			cards(rowAlbums, s, len(sec.Albums))
+			cards(rowArtists, s, len(sec.Artists))
+			cards(rowPlaylists, s, len(sec.Playlists))
+			cards(rowShows, s, len(sec.Shows))
+			cards(rowStations, s, len(sec.Stations))
+			cards(rowLinks, s, len(sec.Links))
+			continue
+		}
+		if home && isHomeTrackColumn(sec) && s+1 < len(page.Sections) && isHomeTrackColumn(&page.Sections[s+1]) {
+			if emitted {
+				rows = append(rows, browseRow{rowDivider, s, 0, 0})
+			}
+			rows = append(rows, browseRow{rowPairedTracks, s, s, s + 1})
+			emitted = true
+			s++
+			continue
+		}
+		hasContent := sec.Title != "" || sec.MorePage != "" || len(sec.Tracks)+len(sec.Albums)+len(sec.Artists)+len(sec.Playlists)+len(sec.Shows)+len(sec.Stations)+len(sec.Links) > 0 || sec.Empty != ""
+		if !hasContent {
+			continue
+		}
+		if emitted {
+			rows = append(rows, browseRow{rowDivider, s, 0, 0})
+		}
+		if sec.Title != "" || sec.MorePage != "" {
 			rows = append(rows, browseRow{rowTitle, s, 0, 0})
 		}
-		if s != 0 || pageID != "" {
-			for i := range sec.Tracks {
-				rows = append(rows, browseRow{rowTrack, s, i, i})
+		if len(sec.Tracks) > 0 {
+			if home {
+				rows = append(rows, browseRow{rowHomeTracks, s, 0, min(len(sec.Tracks), 6)})
+			} else {
+				for i := range sec.Tracks {
+					rows = append(rows, browseRow{rowTrack, s, i, i})
+				}
 			}
 		}
 		cards(rowAlbums, s, len(sec.Albums))
@@ -183,6 +224,7 @@ func browseLayout(page *music.Browse, pageID string, cols int) []browseRow {
 		if sec.Empty != "" && len(sec.Tracks)+len(sec.Albums)+len(sec.Artists)+len(sec.Playlists)+len(sec.Shows)+len(sec.Stations)+len(sec.Links) == 0 {
 			rows = append(rows, browseRow{rowEmpty, s, 0, 0})
 		}
+		emitted = true
 	}
 	return rows
 }
@@ -200,12 +242,12 @@ func (a *app) browseRows(page *music.Browse, pageID string, header func()) {
 	top, bottom := a.insets()
 	now := c.Now()
 	items := ui.NewMemoFunc(func() []browseListItem {
-		cols := a.columns(156)
+		cols := libraryGridCols
 		layout := browseLayout(page, pageID, cols)
 		out := make([]browseListItem, 0, len(layout)+1)
 		out = append(out, browseListItem{header: true, cols: cols})
 		for i, r := range layout {
-			nextSame := i+1 < len(layout) && layout[i+1].section == r.section
+			nextSame := i+1 < len(layout) && layout[i+1].section == r.section && layout[i+1].kind != rowDivider
 			out = append(out, browseListItem{row: r, cols: cols, featureNext: nextSame})
 		}
 		return out
@@ -228,10 +270,18 @@ func (a *app) browseRows(page *music.Browse, pageID string, header func()) {
 				below = cardRowGap
 			}
 			ui.Box().Style(style.Padding(0, 12, below, 12)).Children(func() { a.featureCard(sec, pageID, r.section, now) })
+		case rowDivider:
+			ui.Box().Style(style.Padding(12, 12, 8, 12)).Children(func() {
+				dashedDivider(a.pal.line)
+			})
 		case rowTitle:
-			a.browseTitle(sec, r.section == 0)
+			a.browseTitle(sec, r.section == 0, pageID == "")
 		case rowTrack:
 			a.trackRow(sec.Tracks, r.from, true, "")
+		case rowPairedTracks:
+			a.homePairedTrackColumns(&page.Sections[r.from], &page.Sections[r.to])
+		case rowHomeTracks:
+			a.homeTrackGrid(sec.Tracks[:r.to])
 		case rowEmpty:
 			ui.Column().Style(style.Margin(0, 12, cardRowGap, 12)).Children(func() { a.empty(sec.Empty) })
 		default:
@@ -248,20 +298,29 @@ func (a *app) browseRows(page *music.Browse, pageID string, header func()) {
 }
 
 // browseTitle is a section's title, with a way to all of it if there's more.
-func (a *app) browseTitle(sec *music.Section, first bool) {
-	margin := float32(34)
+func (a *app) browseTitle(sec *music.Section, first, home bool) {
+	margin := float32(8)
 	if first {
 		margin = 0
 	}
-	ui.Row().Style(style.Margin(margin, 12, 14, 12), style.Align(style.Baseline)).Children(func() {
-		ui.Text(sec.Title).Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+	fontSize := float32(16)
+	fontWeight := 600
+	color := a.pal.text
+	if !home && sec.MorePage == "" {
+		fontSize = 14
+		fontWeight = 500
+		color = a.pal.muted
+	}
+	ui.Row().Style(style.Margin(margin, 12, 14, 12), style.Align(style.Center)).Children(func() {
+		ui.Text(sec.Title).Style(style.FontSize(fontSize), style.FontWeight(fontWeight), style.TextColor(color), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 		if sec.MorePage != "" {
 			more := ui.ButtonBase().Key("more").Style(
-				style.Padding(2, 8), style.Radius(6),
+				style.Padding(2, 8), style.Radius(6), style.Gap(3), style.Align(style.Center),
 				style.Hover(style.Background(a.pal.hover)),
 			).FocusRing(false).Label(T("See All"))
 			more.Children(func() {
 				ui.Text(T("See All")).Style(style.FontSize(13), style.TextColor(a.pal.muted))
+				ui.Icon(iconForward).Style(style.Width(13), style.Height(13), style.TextColor(a.pal.muted))
 			})
 			more.OnClick(func() {
 				a.open(route{page: pageBrowse, id: sec.MorePage})
@@ -270,13 +329,112 @@ func (a *app) browseTitle(sec *music.Section, first bool) {
 	})
 }
 
-// cardRowGap is the room under a row of cards.
-const cardRowGap = 28
+// homePairedTrackColumns renders two adjacent Home track sections side by side,
+// each showing a section heading and up to 3 compact 56pt thumbnail track cards.
+func (a *app) homePairedTrackColumns(left, right *music.Section) {
+	p := a.pal
+	buildCol := func(sec *music.Section, key string) {
+		ui.Column().Key(key).Style(style.MinWidth(0), style.Gap(12)).Children(func() {
+			ui.Row().Style(style.Align(style.Center)).Children(func() {
+				ui.Text(sec.Title).Style(style.FontSize(16), style.FontWeight(600), style.TextColor(p.text), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+				if sec.MorePage != "" {
+					morePage := sec.MorePage
+					more := ui.ButtonBase().Key("more-" + morePage).Style(
+						style.Padding(2, 6), style.Radius(6), style.Gap(2), style.Align(style.Center),
+						style.Hover(style.Background(p.hover)),
+					).FocusRing(false).Label(T("See All"))
+					more.Children(func() {
+						ui.Text(T("See All")).Style(style.FontSize(12), style.TextColor(p.muted))
+						ui.Icon(iconForward).Style(style.Width(13), style.Height(13), style.TextColor(p.muted))
+					})
+					more.OnClick(func() { a.open(route{page: pageBrowse, id: morePage}) })
+				}
+			})
+			if len(sec.Tracks) > 0 {
+				limit := min(len(sec.Tracks), 3)
+				ui.Column().Style(style.Gap(10)).Children(func() {
+					for i := range limit {
+						a.homeTrackCard(sec.Tracks, i)
+					}
+				})
+			} else if sec.Empty != "" {
+				ui.Text(sec.Empty).Style(style.FontSize(13), style.TextColor(p.muted), style.Padding(6, 0, 0, 0))
+			}
+		})
+	}
+	ui.Box().Style(
+		style.Columns(style.Repeat(2, style.Fr(1))),
+		style.GapX(28), style.Align(style.Start),
+		style.Margin(4, 12, 12, 12),
+	).Children(func() {
+		buildCol(left, "left")
+		buildCol(right, "right")
+	})
+}
 
-// cardRow is a row of a section's cards, which keep their columns whatever
+// homeTrackGrid renders a single Home track section in a 2-column grid of 56pt cards.
+func (a *app) homeTrackGrid(tracks []music.Track) {
+	ui.Box().Style(
+		style.Columns(style.Repeat(2, style.Fr(1))),
+		style.GapX(28), style.GapY(14),
+		style.Margin(0, 12, 12, 12),
+	).Children(func() {
+		for i := range tracks {
+			a.homeTrackCard(tracks, i)
+		}
+	})
+}
+
+// homeTrackCard is a compact Home track card with a 56×56pt cover, single-line title,
+// and clickable Peek artist link.
+func (a *app) homeTrackCard(tracks []music.Track, i int) {
+	p := a.pal
+	tr := &tracks[i]
+	playing := ui.NewMemo(func() bool {
+		return sameTrack(a.ps.track.Get(), tr)
+	})
+	card := ui.ButtonBase().Key(tr.ID).Style(
+		style.Align(style.Center), style.Gap(12), style.Padding(6), style.Radius(10),
+		style.Background(func() style.Color {
+			if playing.Get() {
+				return p.chip
+			}
+			return style.Transparent
+		}),
+		style.Hover(style.Background(p.hover)),
+		hoverColor120,
+	).FocusRing(false).Label(tr.Name).ContextMenu(a.songItems(tr, ""))
+	card.Children(func() {
+		ui.Box().Style(style.Width(56), style.Height(56), style.Radius(8), style.NoShrink(true)).Children(func() {
+			a.coverFillFallback(tr.Album.ImageURL, tr.Name, 96, 8)
+		})
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {
+			ui.Text(tr.Name).Style(
+				style.FontSize(15),
+				style.FontWeight(func() style.Weight {
+					if playing.Get() {
+						return 600
+					}
+					return 500
+				}),
+				style.TextColor(p.text), style.SingleLine(true),
+			)
+			if len(tr.Artists) > 0 {
+				a.artistLinksPeek(tr, p.muted, p.text).Style(style.FontSize(12), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			}
+		})
+	})
+	card.OnClick(func() {
+		if !tr.Unavailable {
+			a.pl.PlayTrack(tracks, i)
+		}
+	})
+}
+
+// cardRow is a row of a section's cards, which keep their 5 columns whatever
 // the number in the last row.
 func (a *app) cardRow(sec *music.Section, r browseRow, cols int) {
-	ui.Box().Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.GapX(20), style.Margin(0, 12, cardRowGap, 12)).Children(func() {
+	ui.Box().Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.GapX(cardColGap), style.Margin(0, 12, cardRowGap, 12)).Children(func() {
 		for i := r.from; i < r.to; i++ {
 			switch r.kind {
 			case rowAlbums:

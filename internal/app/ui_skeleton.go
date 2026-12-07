@@ -116,23 +116,20 @@ func (a *app) homeSkeleton(s shimmer, feature bool) {
 	})
 }
 
-// playlistCardsSkeleton is n of playlistCard's cards, in columns at least
-// min DIPs wide, with a line for how often they update if freq.
+// playlistCardsSkeleton is n of playlistCard's cards, in the 5-column fluid grid,
+// with a line for how often they update if freq.
 func (a *app) playlistCardsSkeleton(s shimmer, n int, min float32, freq bool) {
 	ui.Box().Style(
-		style.Dynamic(func() style.Attr { return style.Columns(style.Repeat(a.columns(min), style.Fr(1))) }),
-		style.GapX(20), style.GapY(28),
+		style.Columns(style.Repeat(libraryGridCols, style.Fr(1))),
+		style.GapX(cardColGap), style.GapY(cardRowGap),
 	).Children(func() {
 		for i := range n {
 			ui.Column().Key(i).Style(style.Gap(10), style.Align(style.Stretch)).Children(func() {
-				s.bone(10).Style(style.AspectRatio(1))
-				ui.Column().Style(style.Gap(0)).Children(func() {
-					s.text(13, 1.35).Style(style.Width(style.Percent(92)))
+				s.bone(cardCoverRadius).Style(style.AspectRatio(1))
+				ui.Column().Style(style.Gap(3)).Children(func() {
 					s.text(13, 1.35).Style(style.Width(style.Percent(boneWidth(i))))
+					s.text(12, 1.3).Style(style.Width(style.Percent(45)))
 				})
-				if freq {
-					s.text(12, 1.3).Style(style.Width(style.Percent(40)), style.Margin(-6, 0, 0, 0))
-				}
 			})
 		}
 	})
@@ -180,14 +177,14 @@ func (a *app) trackSkeleton(s shimmer, covers bool, header func()) {
 // playlistHeaderSkeleton is playlistHeader while the playlist loads.
 func (a *app) playlistHeaderSkeleton(s shimmer) {
 	ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 26, 0)).Children(func() {
-		s.bone(14).Style(style.Width(212), style.Height(212))
-		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
+		s.bone(14).Style(style.Width(heroCoverSize), style.Height(heroCoverSize))
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(func() {
 			s.text(12, 1.3).Style(style.Width(36))
-			s.text(30, 1.2).Style(style.Width(style.Percent(48)))
+			s.text(28, 1.2).Style(style.Width(style.Percent(48)))
 			s.text(13, 1.3).Style(style.Width(180))
 			ui.Column().Style(style.Margin(2, 0, 0, 0)).Children(func() {
-				s.text(12.5, 1.45).Style(style.Width(style.Percent(78)))
-				s.text(12.5, 1.45).Style(style.Width(style.Percent(52)))
+				s.text(12, 1.45).Style(style.Width(style.Percent(78)))
+				s.text(12, 1.45).Style(style.Width(style.Percent(52)))
 			})
 			ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() {
 				s.bone(18).Style(style.Width(92), style.Height(36))
