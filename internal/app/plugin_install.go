@@ -23,8 +23,8 @@ import (
 //	yoho-music://install-plugin?repo=owner/repo
 //
 // which opens the Plugins page and asks about it there, as one chosen from the
-// + menu by its heading, or the community's list on it, is asked about. Nothing installs without the
-// listener allowing it.
+// + menu by its heading, is asked about. The official registry installs from
+// the Community tab when the listener clicks Install or Update there.
 
 // linkScheme is the scheme of the app's links, declared in mygo.config.ts: the
 // development app's is its own, which leaves the installed app's links to it.
@@ -37,10 +37,11 @@ var linkScheme = func() string {
 
 // These reach GitHub, and the disk; tests replace them.
 var (
-	fetchPlugin  = plugin.Fetch
-	fetchRelease = plugin.FetchRelease
-	latestPlugin = plugin.Latest
-	openPlugin   = plugin.Open
+	fetchPlugin         = plugin.Fetch
+	fetchRelease        = plugin.FetchRelease
+	latestPlugin        = plugin.Latest
+	openPlugin          = plugin.Open
+	fetchRegistryPlugin = plugin.FetchRegistryPlugin
 )
 
 // pickPlugin asks the listener for a plugin's folder, or a zip of one, with a
@@ -96,6 +97,7 @@ type pluginInstaller struct {
 	err       string             // what went wrong last
 	pending   *plugin.Pending    // one downloaded, for the listener to allow
 	updating  map[string]bool
+	removing  map[string]bool
 	updateErr map[string]string // what went wrong updating a plugin, by ID
 	// checked is what checking a plugin for a new version came to, when the
 	// listener asked, by ID.
@@ -120,7 +122,14 @@ func (in *pluginInstaller) init() {
 	}
 	if in.rev == nil {
 		in.rev = ui.NewSignal(0)
+		in.updating = map[string]bool{}
+		in.removing = map[string]bool{}
+		in.updateErr = map[string]string{}
 	}
+}
+
+func (in *pluginInstaller) changing(id string) bool {
+	return in.updating[id] || in.removing[id]
 }
 
 // checkResult is what checking a plugin for a new version came to.
@@ -192,7 +201,7 @@ func (a *app) openLink(raw string) {
 
 // installRepo shows the Plugins page with repo in the field, and downloads it to
 // ask about it there, unless another is downloading, when Install takes it after:
-// what a link to install one does, and Install on a plugin from the community.
+// what a link to install one does.
 func (a *app) installRepo(repo string) {
 	if repo == "" {
 		return
@@ -246,6 +255,9 @@ func installError(err error) string {
 	if errors.Is(err, plugin.ErrNoRepo) {
 		return T("There's no such public repository on GitHub")
 	}
+	if errors.Is(err, plugin.ErrRegistryChecksum) {
+		return T("The plugin download failed SHA-256 verification")
+	}
 	if needs, ok := errors.AsType[*plugin.NeedsNewerApp](err); ok {
 		return Tf("%s needs Yoho Music %s or later. Update Yoho Music first.", needs.Plugin, needs.Version)
 	}
@@ -257,14 +269,17 @@ func (a *app) confirmInstall() {
 	in := &a.installer
 	in.init()
 	pending := in.pending
-	if pending == nil {
+	if pending == nil || in.changing(pending.Manifest.ID) {
 		return
 	}
+	id := pending.Manifest.ID
+	in.updating[id] = true
 	in.pending, in.busy = nil, true
 	bump(in.rev)
 	go func() {
 		err := pending.Install(pluginsDir())
 		a.post(func() {
+			delete(in.updating, id)
 			in.busy = false
 			if err != nil {
 				in.err = installError(err)
@@ -279,6 +294,73 @@ func (a *app) confirmInstall() {
 			}
 			in.open.Set(false)
 			a.showInstalled(pending.Manifest.ID)
+			bump(in.rev)
+		})
+	}()
+}
+
+type registryStatus int
+
+const (
+	registryAvailable registryStatus = iota
+	registryInstalled
+	registryUpdate
+)
+
+// registryPlugin matches the installed manifest, regardless of how it got here.
+func (a *app) registryPlugin(entry plugin.RegistryEntry) (*library, registryStatus) {
+	lib := a.libOfAll(entry.ID)
+	if lib == nil {
+		return nil, registryAvailable
+	}
+	if plugin.IsNewer(entry.Version, lib.src.Info().Version) {
+		return lib, registryUpdate
+	}
+	return lib, registryInstalled
+}
+
+func (a *app) installRegistryPlugin(entry plugin.RegistryEntry) {
+	in := &a.installer
+	in.init()
+	lib, status := a.registryPlugin(entry)
+	if status == registryInstalled || in.changing(entry.ID) {
+		return
+	}
+	var installed *plugin.Plugin
+	dir := pluginsDir()
+	target := filepath.Join(dir, entry.ID)
+	if lib != nil {
+		installed = pluginOf(lib)
+		if installed == nil {
+			return
+		}
+		target = installed.Dir()
+	}
+	in.updating[entry.ID] = true
+	delete(in.updateErr, entry.ID)
+	bump(in.rev)
+	fetch := fetchRegistryPlugin
+	data := userDataDir("plugin-data")
+	go func() {
+		pending, err := fetch(entry, dir)
+		if err == nil {
+			if installed == nil {
+				err = pending.Install(dir)
+			} else {
+				err = pending.InstallRegistryUpdate(dir, installed)
+			}
+		}
+		var loaded *plugin.Plugin
+		if err == nil {
+			loaded, err = plugin.Load(target, data)
+		}
+		a.post(func() {
+			delete(in.updating, entry.ID)
+			if err != nil {
+				in.updateErr[entry.ID] = installError(err)
+			} else {
+				a.registerPlugin(loaded)
+			}
 			bump(in.rev)
 		})
 	}()
@@ -315,16 +397,22 @@ func pluginOf(lib *library) *plugin.Plugin {
 // pluginInstalled takes in what was just installed: a new plugin, or a new
 // version of one, which takes its place without opening the app again.
 func (a *app) pluginInstalled(id string) error {
-	in := &a.installer
-	delete(a.settings.PluginUpdates, id)
-	a.settings.save()
-	delete(in.updating, id)
-	delete(in.found, id)
 	p, err := plugin.Load(filepath.Join(pluginsDir(), id), userDataDir("plugin-data"))
 	if err != nil {
 		return err
 	}
+	a.registerPlugin(p)
+	return nil
+}
+
+func (a *app) registerPlugin(p *plugin.Plugin) {
+	in := &a.installer
 	lib := newLibrary(p)
+	id := lib.id
+	delete(a.settings.PluginUpdates, id)
+	a.settings.save()
+	delete(in.found, id)
+	delete(in.checked, id)
 	at := slices.IndexFunc(a.allLibs, func(l *library) bool { return l.id == id })
 	if at < 0 {
 		a.allLibs = append(a.allLibs, lib)
@@ -332,7 +420,7 @@ func (a *app) pluginInstalled(id string) error {
 		a.enabledChanged()
 		bump(in.rev)
 		bump(a.settingsRev)
-		return nil
+		return
 	}
 	old := a.allLibs[at]
 	a.allLibs[at] = lib
@@ -351,16 +439,19 @@ func (a *app) pluginInstalled(id string) error {
 	}
 	bump(in.rev)
 	bump(a.settingsRev)
-	return nil
 }
 
 // removePlugin takes a plugin out, what it keeps of its own staying for if it
-// comes back. The last one on stays, as there would be nothing to show.
+// comes back. The built-in source can take over when this was the last enabled one.
 func (a *app) removePlugin(lib *library) {
 	p := pluginOf(lib)
-	if p == nil || (len(a.libs) == 1 && a.libs[0] == lib) {
+	in := &a.installer
+	in.init()
+	if p == nil || a.libOfAll(lib.id) != lib || !a.canRemovePlugin(lib) {
 		return
 	}
+	in.removing[lib.id] = true
+	delete(in.updateErr, lib.id)
 	a.allLibs = slices.DeleteFunc(slices.Clone(a.allLibs), func(l *library) bool { return l == lib })
 	a.plugins = slices.DeleteFunc(a.plugins, func(q *plugin.Plugin) bool { return q == p })
 	a.enabledChanged()
@@ -371,15 +462,25 @@ func (a *app) removePlugin(lib *library) {
 	delete(a.installer.found, lib.id)
 	a.settings.save()
 	go func() {
-		if err := p.Remove(trashItem); err != nil {
-			log.Printf("removing plugin %s: %v", lib.id, err)
-		}
+		err := p.Remove(trashItem)
+		a.post(func() {
+			delete(in.removing, lib.id)
+			if err != nil {
+				log.Printf("removing plugin %s: %v", lib.id, err)
+				in.updateErr[lib.id] = installError(err)
+			}
+			bump(in.rev)
+		})
 	}()
 	if a.pluginDetail.open != nil && a.pluginDetail.libID == lib.id {
 		a.closePluginDetail()
 	}
 	bump(a.installer.rev)
 	bump(a.settingsRev)
+}
+
+func (a *app) canRemovePlugin(lib *library) bool {
+	return !a.installer.changing(lib.id) && len(a.allLibs) > 1
 }
 
 // keepCheckingPlugins checks for new versions now if it's time, and from then on
@@ -398,10 +499,8 @@ func (a *app) checkPluginUpdates() {
 	}
 	origins := map[string]plugin.Origin{}
 	for _, lib := range a.allLibs {
-		if p := pluginOf(lib); p != nil {
-			if o := p.Origin(); o != nil {
-				origins[lib.id] = *o
-			}
+		if o := githubOrigin(pluginOf(lib)); o != nil {
+			origins[lib.id] = *o
 		}
 	}
 	if len(origins) == 0 {
@@ -422,6 +521,13 @@ func (a *app) checkPluginUpdates() {
 			}
 		}
 		a.post(func() {
+			for id := range found {
+				lib := a.libOfAll(id)
+				if lib == nil || !sameGitHubOrigin(lib, origins[id]) {
+					delete(found, id)
+					delete(releases, id)
+				}
+			}
 			a.settings.PluginUpdates = found
 			a.installer.found = releases
 			a.settings.save()
@@ -436,7 +542,8 @@ func (a *app) checkPluginUpdates() {
 // button; none, or none to be had, is said in its row.
 func (a *app) checkPluginUpdate(lib *library) {
 	p := pluginOf(lib)
-	if p == nil || p.Origin() == nil {
+	o := githubOrigin(p)
+	if o == nil {
 		return
 	}
 	in := &a.installer
@@ -444,7 +551,7 @@ func (a *app) checkPluginUpdate(lib *library) {
 	if in.checked == nil {
 		in.checked = map[string]checkResult{}
 	}
-	id, o := lib.id, *p.Origin()
+	id := lib.id
 	if in.checked[id] == checking {
 		return
 	}
@@ -454,6 +561,9 @@ func (a *app) checkPluginUpdate(lib *library) {
 	go func() {
 		rel, err := latestPlugin(o.Repo)
 		a.post(func() {
+			if a.libOfAll(id) != lib {
+				return
+			}
 			switch {
 			case err != nil:
 				log.Printf("checking plugin %s: %v", id, err)
@@ -485,20 +595,14 @@ func (a *app) checkPluginUpdate(lib *library) {
 // the listener allowed asks them again, first.
 func (a *app) updatePlugin(lib *library) {
 	p := pluginOf(lib)
-	if p == nil {
-		return
-	}
-	o := p.Origin()
+	o := githubOrigin(p)
 	if o == nil {
 		return
 	}
 	in := &a.installer
 	in.init()
-	if in.updating == nil {
-		in.updating = map[string]bool{}
-	}
-	if in.updateErr == nil {
-		in.updateErr = map[string]string{}
+	if in.changing(lib.id) || a.libOfAll(lib.id) != lib {
+		return
 	}
 	in.updating[lib.id] = true
 	delete(in.updateErr, lib.id)
@@ -704,7 +808,7 @@ func (a *app) installDialog(p palette) {
 				problem()
 				buttons(
 					func() string { return T("Install") },
-					func() bool { in.rev.Get(); return in.busy },
+					func() bool { in.rev.Get(); return in.busy || in.changing(pending.Manifest.ID) },
 					func() string { return Tf("Install %s", pending.Manifest.Name) },
 					a.confirmInstall,
 				)
@@ -752,9 +856,26 @@ func pluginFrom(lib *library) (from, url string) {
 		return "", ""
 	}
 	if o := plug.Origin(); o != nil {
+		if o.Registry == plugin.OfficialRegistry {
+			return T("Official Registry"), "https://github.com/" + o.Registry
+		}
 		return o.Repo, "https://github.com/" + o.Repo
 	}
 	return T("From this computer"), ""
+}
+
+func githubOrigin(p *plugin.Plugin) *plugin.Origin {
+	if p != nil {
+		if o := p.Origin(); o != nil && o.Repo != "" {
+			return o
+		}
+	}
+	return nil
+}
+
+func sameGitHubOrigin(lib *library, was plugin.Origin) bool {
+	o := githubOrigin(pluginOf(lib))
+	return o != nil && *o == was
 }
 
 // pluginUpdateButton installs the new version of a plugin from GitHub, when
@@ -764,7 +885,7 @@ func (a *app) pluginUpdateButton(lib *library) {
 	if plug == nil {
 		return
 	}
-	o := plug.Origin()
+	o := githubOrigin(plug)
 	if o == nil {
 		return
 	}
@@ -781,7 +902,7 @@ func (a *app) pluginUpdateButton(lib *library) {
 	ui.Show(func() bool { return versionMemo.Get() != "" }, func() {
 		updating := func() bool {
 			in.rev.Get()
-			return in.updating[lib.id]
+			return in.changing(lib.id)
 		}
 		btn := ui.ButtonBase().Key("update").Style(
 			s.Height(28), s.Padding(0, 12), s.Radius(14),
@@ -848,8 +969,7 @@ func (a *app) pluginUpdateError(lib *library, p palette) {
 	})
 }
 
-// pluginMenu is what else can be done with a plugin: showing its folder, and
-// removing it, but the last one on, as there would be nothing to show.
+// pluginMenu is what else can be done with a plugin, including showing its folder and removing it.
 func (a *app) pluginMenu(lib *library, p palette) {
 	plug := pluginOf(lib)
 	if plug == nil {
@@ -857,8 +977,8 @@ func (a *app) pluginMenu(lib *library, p palette) {
 	}
 	more := iconButton(iconMore, 16, p.muted, Tf("More for %s", lib.name())).Key("more")
 	more.Menu(func(m *ui.Menu) {
-		if plug.Origin() != nil {
-			busy := a.installer.checked[lib.id] == checking || a.installer.updating[lib.id]
+		if githubOrigin(plug) != nil {
+			busy := a.installer.checked[lib.id] == checking || a.installer.changing(lib.id)
 			m.Item(T("Check for Updates")).Disabled(busy).OnClick(func() {
 				a.checkPluginUpdate(lib)
 			})
@@ -867,8 +987,7 @@ func (a *app) pluginMenu(lib *library, p palette) {
 			revealFolder(plug.Dir())
 		})
 		m.Separator()
-		last := len(a.libs) == 1 && a.libs[0] == lib
-		m.Item(T("Remove…")).Disabled(last || a.installer.updating[lib.id]).OnClick(func() {
+		m.Item(T("Remove…")).Disabled(!a.canRemovePlugin(lib)).OnClick(func() {
 			confirmRemovePlugin(a, lib.name(), func() { a.removePlugin(lib) })
 		})
 	})

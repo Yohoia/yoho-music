@@ -196,7 +196,7 @@ type app struct {
 
 	captions     captionState      // the episode playing's captions, and the model they take
 	installer    pluginInstaller   // installing and updating plugins
-	community    communityState    // the plugins others made, for the Plugins page
+	community    communityState    // the official registry, for the Plugins page
 	pluginQuery  *ui.Signal[string] // local filter query on the Installed plugins tab
 	pluginDetail pluginDetailState // 2-column detail & configuration dialog for a plugin
 	// links are the app's links opened before its window was made, macOS

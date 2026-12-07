@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -27,31 +26,25 @@ import (
 // Installed, it has none. In the route, back goes to the tab it was on.
 const communityTab = "community"
 
-// fetchCommunity lists a page of the plugins on GitHub; tests replace it.
-var fetchCommunity = plugin.Community
+// fetchCommunity reads the official registry; tests replace it.
+var fetchCommunity = plugin.FetchRegistry
 
-// communityFresh is how long a list stays good. GitHub's search allows few
-// requests a minute without the listener's token.
 const communityFresh = time.Hour
 
-// communityState is what the Plugins page has of the plugins on GitHub: those a
-// search found, or all of them, a page at a time.
 type communityState struct {
-	query    *ui.Signal[string] // what's written in the search field
-	searched string             // what the list is of: "" for all
-	at       time.Time          // when its first page came, zero until it has
-	list     []plugin.Listing
-	pages    int // how many pages of it came
-	paged    paged
-	gen      int // counts the lists asked for, for an answer about one before to be dropped
+	query    *ui.Signal[string]
+	category *ui.Signal[plugin.Category]
+	index    *plugin.Registry
+	at       time.Time // when a nonempty index last arrived
+	loading  bool
+	failed   bool
 	rev      *ui.Signal[int]
 }
 
 func (d *communityState) init() {
 	if d.query == nil {
 		d.query = ui.NewSignal("")
-	}
-	if d.rev == nil {
+		d.category = ui.NewSignal(plugin.Category(""))
 		d.rev = ui.NewSignal(0)
 	}
 }
@@ -62,7 +55,7 @@ type pluginDetailState struct {
 	open    *ui.Signal[bool]
 	rev     *ui.Signal[int]
 	libID   string
-	listing *plugin.Listing
+	listing *plugin.RegistryEntry
 }
 
 func (d *pluginDetailState) init() {
@@ -93,7 +86,7 @@ func (a *app) openPluginDetail(lib *library) {
 	bump(d.rev)
 }
 
-func (a *app) openListingDetail(l plugin.Listing) {
+func (a *app) openListingDetail(l plugin.RegistryEntry) {
 	d := &a.pluginDetail
 	d.init()
 	lc := l
@@ -118,86 +111,43 @@ func (a *app) libOfAll(id string) *library {
 	return nil
 }
 
-// loadCommunity shows the list of the Community tab, asking GitHub for it anew
-// unless it did a while ago.
+// loadCommunity reuses a recent, nonempty index when returning to the tab.
 func (a *app) loadCommunity() {
-	d := &a.community
-	d.init()
-	if d.paged.loading || !d.at.IsZero() && time.Since(d.at) < communityFresh {
-		return
+	if time.Since(a.community.at) >= communityFresh {
+		a.refreshCommunity()
 	}
-	a.searchCommunity(d.searched)
 }
 
-// searchCommunity lists the plugins query finds, all of them for "", from their
-// first page.
-func (a *app) searchCommunity(query string) {
+func (a *app) refreshCommunity() {
 	d := &a.community
 	d.init()
-	d.searched, d.list, d.pages, d.paged, d.at = strings.TrimSpace(query), nil, 0, paged{}, time.Time{}
-	d.gen++
-	bump(d.rev)
-	a.moreCommunity()
-}
-
-// moreCommunity asks GitHub for the next page of the list.
-func (a *app) moreCommunity() {
-	d := &a.community
-	d.init()
-	if d.paged.loading {
+	if d.loading {
 		return
 	}
-	d.paged.loading, d.paged.err = true, ""
+	d.loading, d.failed = true, false
 	bump(d.rev)
-	query, gen := d.searched, d.gen
-	page := d.pages + 1
-	fetch := fetchCommunity // here, for a test may change it as one before it waits
+	fetch := fetchCommunity
 	go func() {
-		got, err := fetch(query, page)
+		index, err := fetch()
 		a.post(func() {
-			if d.gen != gen {
-				return // the list asked for since takes its place
-			}
-			d.paged.loading = false
+			d.loading = false
+			d.failed = err != nil
 			if err != nil {
-				log.Printf("listing plugins: %v", err)
-				d.paged.err = T("Couldn't load the plugins")
-				bump(d.rev)
-				return
-			}
-			if page == 1 {
-				d.at = time.Now()
-			}
-			// The stars, which order the list, may have moved one already listed
-			// onto this page.
-			for _, l := range got.Listings {
-				if !slices.ContainsFunc(d.list, func(m plugin.Listing) bool { return strings.EqualFold(m.Repo, l.Repo) }) {
-					d.list = append(d.list, l)
+				d.at = time.Time{}
+				log.Printf("loading the plugin registry: %v", err)
+			} else {
+				d.index = index
+				d.at = time.Time{}
+				if len(index.Plugins) > 0 {
+					d.at = time.Now()
 				}
 			}
-			d.pages = page
-			d.paged.loaded, d.paged.more = true, got.More && len(got.Listings) > 0
 			bump(d.rev)
 		})
 	}()
 }
 
-// installedRepos are the repositories the plugins installed came from, in lower
-// case, as GitHub takes owner/repo in any.
-func (a *app) installedRepos() map[string]bool {
-	repos := map[string]bool{}
-	for _, lib := range a.allLibs {
-		if p := pluginOf(lib); p != nil {
-			if o := p.Origin(); o != nil {
-				repos[strings.ToLower(o.Repo)] = true
-			}
-		}
-	}
-	return repos
-}
-
-// pluginsPage is the plugins installed, or those on GitHub, centered in the 78%
-// paper column with capsule filters, capsule search, and a 2-column card grid.
+// pluginsPage shows installed plugins and the official registry in the paper column.
 func (a *app) pluginsPage() {
 	p := a.pal
 	a.community.init()
@@ -234,10 +184,10 @@ func (a *app) pluginsPage() {
 					})
 					a.marketFilterPill(p, T("Community"), func() string {
 						a.community.rev.Get()
-						if !a.community.paged.loaded {
+						if a.community.index == nil {
 							return ""
 						}
-						return strconv.Itoa(len(a.community.list))
+						return strconv.Itoa(len(a.community.index.Plugins))
 					}, isCommunity.Get, func() {
 						a.choosePluginsTab(true)
 					})
@@ -271,7 +221,7 @@ func (a *app) pluginsPage() {
 }
 
 func (a *app) marketFilterPill(p palette, label string, countFn func() string, selected func() bool, onClick func()) {
-	b := ui.ButtonBase().Key("tab-" + label).Style(
+	b := ui.ButtonBase().Key("tab-"+label).Style(
 		style.Height(30), style.Padding(0, 14), style.Radius(15), style.Gap(6),
 		style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
 		style.Dynamic(func() style.Attr {
@@ -329,7 +279,7 @@ func (a *app) choosePluginsTab(community bool) {
 }
 
 // marketSearchField builds a capsule search input shared by the Installed and Community tabs.
-func (a *app) marketSearchField(p palette, key string, query *ui.Signal[string], onSubmit func()) {
+func (a *app) marketSearchField(p palette, key string, query *ui.Signal[string]) {
 	focused := ui.NewSignal(false)
 	clearable := ui.NewMemo(func() bool { return query.Get() != "" })
 
@@ -347,11 +297,7 @@ func (a *app) marketSearchField(p palette, key string, query *ui.Signal[string],
 		}),
 	)
 	field.Children(func() {
-		in := ui.TextInputBase(query).Placeholder(T("Search Plugins"))
-		if onSubmit != nil {
-			in.OnSubmit(onSubmit)
-		}
-		in.Key("input").
+		ui.TextInputBase(query).Placeholder(T("Search Plugins")).Key("input").
 			Label(T("Search Plugins")).
 			Style(
 				style.Grow(1), style.MinWidth(0), style.PaddingStart(30), style.FontSize(12),
@@ -393,115 +339,87 @@ func (a *app) marketSearchField(p palette, key string, query *ui.Signal[string],
 }
 
 func (a *app) installedSearch(p palette) {
-	a.marketSearchField(p, "installed-search", a.ensurePluginQuery(), nil)
+	a.marketSearchField(p, "installed-search", a.ensurePluginQuery())
 }
 
-// communitySearch is the field that searches the plugins on GitHub, as Enter
-// is pressed, its few searches a minute not going on each letter. Emptied, by
-// its button or by hand, the list is of them all again.
 func (a *app) communitySearch(p palette) {
-	d := &a.community
-	d.init()
-	ui.Watch(d.query.Get, func(raw, _ string) {
-		if strings.TrimSpace(raw) == "" && d.searched != "" {
-			a.searchCommunity("")
-		}
-	})
-	a.marketSearchField(p, "community-search", d.query, func() {
-		if q := strings.TrimSpace(d.query.Peek()); q != d.searched {
-			a.searchCommunity(q)
-		}
-	})
+	a.marketSearchField(p, "community-search", a.community.query)
 }
 
-// communityPlugins is the plugins on GitHub, or those a search found, in a
-// 2-column refined card grid, more loading as the page nears its end.
+func categoryLabel(category plugin.Category) string {
+	switch category {
+	case plugin.Domestic:
+		return T("Domestic")
+	case plugin.Global:
+		return T("International")
+	case plugin.Podcast:
+		return T("Podcasts & Radio")
+	default:
+		return T("All Categories")
+	}
+}
+
 func (a *app) communityPlugins(p palette) {
 	d := &a.community
-	d.init()
-	ui.Text(T("Plugins made by others bring music from more places. Install only those you trust.")).
-		Style(style.FontSize(12.5), style.TextColor(p.muted), style.LineHeight(1.45), style.Margin(0, 0, 14, 0))
-
-	type viewState struct {
-		mode     int
-		gen      int
-		searched string
-	}
-	stateMemo := ui.NewMemo(func() viewState {
-		d.rev.Get()
-		switch {
-		case !d.paged.loaded && d.paged.loading:
-			return viewState{mode: 0, gen: d.gen}
-		case !d.paged.loaded && d.paged.err != "":
-			return viewState{mode: 1, gen: d.gen}
-		case !d.paged.loaded:
-			return viewState{mode: 2, gen: d.gen}
-		case len(d.list) == 0 && d.searched != "":
-			return viewState{mode: 3, gen: d.gen, searched: d.searched}
-		case len(d.list) == 0:
-			return viewState{mode: 4, gen: d.gen}
-		default:
-			return viewState{mode: 5, gen: d.gen}
+	ui.Row().Style(style.Align(style.Center), style.Gap(6), style.Margin(0, 0, 14, 0)).Children(func() {
+		for _, category := range []plugin.Category{"", plugin.Domestic, plugin.Global, plugin.Podcast} {
+			a.marketFilterPill(p, categoryLabel(category), func() string { return "" },
+				func() bool { return d.category.Get() == category },
+				func() { d.category.Set(category) })
 		}
+		ui.Spacer()
+		iconButton(iconRefresh, 16, p.muted, T("Refresh Registry")).Key("refresh-registry").Disabled(func() bool {
+			d.rev.Get()
+			return d.loading
+		}).OnClick(a.refreshCommunity)
 	})
 
-	ui.DynamicOn(stateMemo.Get, func(st viewState) {
-		switch st.mode {
-		case 0:
-			a.pluginMarketSkeleton(a.pageShimmer(), 6)
-		case 1:
-			ui.Column().Style(style.Padding(40, 0), style.Gap(12), style.Align(style.Center)).Children(func() {
-				ui.Text(func() string { d.rev.Get(); return d.paged.err }).Style(style.FontSize(13), style.TextColor(p.muted))
-				pillButton(nil, T("Retry"), p.subtle, p.text).Key("retry").OnClick(func() {
-					a.moreCommunity()
-				})
+	ui.Show(func() bool { d.rev.Get(); return d.failed }, func() {
+		a.communityNotice(p, T("Couldn't load the plugin registry"))
+	})
+
+	ui.DynamicOn(func() *plugin.Registry { d.rev.Get(); return d.index }, func(index *plugin.Registry) {
+		if index == nil {
+			ui.Show(func() bool { d.rev.Get(); return d.loading }, func() {
+				a.pluginMarketSkeleton(a.pageShimmer(), 6)
 			})
-		case 2:
-		case 3:
-			a.empty(Tf("No plugins found for “%s”", st.searched))
-		case 4:
-			a.empty(T("No plugins yet"))
-		case 5:
-			installedMemo := ui.NewMemoFunc(func() map[string]bool {
-				a.libsRev.Get()
-				return a.installedRepos()
-			}, func(x, y map[string]bool) bool {
-				if len(x) != len(y) {
-					return false
-				}
-				for k, v := range x {
-					if y[k] != v {
-						return false
-					}
-				}
-				return true
+			return
+		}
+		if len(index.Plugins) == 0 {
+			ui.Show(func() bool { d.rev.Get(); return !d.failed && !d.loading }, func() {
+				a.communityNotice(p, T("The plugin registry is empty"))
 			})
-			reposMemo := ui.NewMemoFunc(func() []string {
-				d.rev.Get()
-				out := make([]string, len(d.list))
-				for i := range d.list {
-					out[i] = d.list[i].Repo
+			return
+		}
+		list := ui.NewMemoFunc(func() []int {
+			query, category := d.query.Get(), d.category.Get()
+			var filtered []int
+			for i, entry := range index.Plugins {
+				if entry.Matches(query, category) {
+					filtered = append(filtered, i)
 				}
-				return out
-			}, slices.Equal)
-			ui.Box().Key(st.gen).Style(
+			}
+			return filtered
+		}, slices.Equal)
+		ui.Show(func() bool { return len(list.Get()) == 0 }, func() {
+			a.empty(T("No plugins match your search or category"))
+		}, func() {
+			ui.Box().Style(
 				style.Columns(style.Repeat(2, style.Fr(1))),
 				style.GapX(16), style.GapY(16),
 			).Children(func() {
-				ui.For(reposMemo, func(repo string) string { return repo }, func(repo string) {
-					idx := slices.IndexFunc(d.list, func(m plugin.Listing) bool { return m.Repo == repo })
-					if idx < 0 {
-						return
-					}
-					l := d.list[idx]
-					a.listingCard(&l, func() bool { return installedMemo.Get()[strings.ToLower(l.Repo)] })
+				ui.For(list, func(i int) string { return index.Plugins[i].ID }, func(i int) {
+					a.listingCard(index.Plugins[i])
 				})
 			})
-			a.pageFoot(func() paged {
-				d.rev.Get()
-				return d.paged
-			}, a.moreCommunity)
-		}
+		})
+	})
+}
+
+func (a *app) communityNotice(p palette, text string) {
+	ui.Column().Style(style.Padding(40, 0), style.Gap(12), style.Align(style.Center)).Children(func() {
+		ui.Text(text).Style(style.FontSize(13), style.TextColor(p.muted))
+		pillButton(nil, T("Retry"), p.subtle, p.text).Key("retry").OnClick(a.refreshCommunity)
 	})
 }
 
@@ -628,11 +546,11 @@ func (a *app) pluginCard(lib *library, p palette) {
 					a.installer.init()
 					a.installer.rev.Get()
 					plug := pluginOf(lib)
-					if plug == nil || plug.Origin() == nil {
-						return false
+					if o := githubOrigin(plug); o != nil {
+						v, ok := a.settings.PluginUpdates[lib.id]
+						return ok && plugin.IsNewer(v, o.Version)
 					}
-					v, ok := a.settings.PluginUpdates[lib.id]
-					return ok && plugin.IsNewer(v, plug.Origin().Version)
+					return false
 				})
 				ui.Show(hasUpdate.Get, func() {
 					a.pluginUpdateButton(lib)
@@ -758,8 +676,7 @@ func (a *app) pluginHoverRemoveButton(lib *library, cardHovered *ui.Signal[bool]
 	disabled := ui.NewMemo(func() bool {
 		a.libsRev.Get()
 		in.rev.Get()
-		last := len(a.libs) == 1 && a.libs[0] == lib
-		return last || in.updating[lib.id]
+		return !a.canRemovePlugin(lib)
 	})
 	b := ui.ButtonBase().Key("hover-remove").Style(
 		style.Width(30), style.Height(30), style.Radius(15), style.NoShrink(true),
@@ -939,20 +856,13 @@ func (a *app) marketCardFrame(p palette, lib *library, enabledFn func() bool, co
 	})
 }
 
-// listingCard is a Community GitHub plugin in the 2-column refined card grid.
-func (a *app) listingCard(l *plugin.Listing, installedFn func() bool) {
+// listingCard shows an official connector in the two-column market grid.
+func (a *app) listingCard(entry plugin.RegistryEntry) {
 	p := a.pal
-	in := &a.installer
-	in.init()
-	listing := *l
-	repo := listing.Repo
-	name := listing.Name
 	hovered := ui.NewSignal(false)
-
-	card := ui.Column().Key(repo).Style(
+	card := ui.Column().Key(entry.ID).Style(
 		style.Padding(18), style.Gap(14), style.Radius(16),
-		style.Background(marketCardBg),
-		style.BorderWidth(1),
+		style.Background(marketCardBg), style.BorderWidth(1),
 		style.BorderColor(func() style.Color {
 			if hovered.Get() {
 				return marketCardBorderHover
@@ -960,98 +870,129 @@ func (a *app) listingCard(l *plugin.Listing, installedFn func() bool) {
 			return p.line
 		}),
 	)
-	card.OnHover(func(over bool) { hovered.Set(over) })
+	card.OnHover(hovered.Set)
 	card.Children(func() {
-		// Header row: 46pt icon tray + title/owner + Installed badge or Install pill.
 		ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
-			headBtn := ui.ButtonBase().Key("open-head").Style(
+			head := ui.ButtonBase().Key("open-head").Style(
 				style.Grow(1), style.Shrink(1), style.MinWidth(0),
 				style.Gap(12), style.Align(style.Center), style.Justify(style.Start),
-			).FocusRing(false).Label(Tf("View details for %s", name))
-			headBtn.Children(func() {
-				a.listingIconTray(listing, pluginTileSize, 12)
+			).FocusRing(false).Label(Tf("View details for %s", entry.Name))
+			head.Children(func() {
+				monogramSized(entry.Name, entry.ID, pluginTileSize, 12)
 				ui.Column().Style(
 					style.Height(pluginTileSize), style.Grow(1), style.Shrink(1), style.MinWidth(0),
 					style.Padding(2, 0), style.Justify(style.SpaceBetween),
 				).Children(func() {
-					ui.Text(name).Style(style.FontSize(16), style.FontWeight(700), style.TextColor(p.text), style.SingleLine(true))
-					ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
-						ui.Icon(iconGlobe).Style(style.Width(12.5), style.Height(12.5), style.TextColor(marketSuccessColor), style.NoShrink(true))
-						ui.Text(listing.Owner).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(marketSuccessColor), style.SingleLine(true))
-					})
+					ui.Text(entry.Name).Style(style.FontSize(16), style.FontWeight(700), style.TextColor(p.text), style.SingleLine(true))
+					ui.Text(entry.Version).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.muted))
 				})
 			})
-			headBtn.OnClick(func() { a.openListingDetail(listing) })
-
-			ui.Show(installedFn, func() {
-				ui.Row().Style(style.Gap(4), style.Align(style.Center), style.Height(28), style.NoShrink(true)).Children(func() {
-					ui.Icon(iconCheck).Style(style.Width(13), style.Height(13), style.TextColor(marketSuccessColor))
-					ui.Text(T("Installed")).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(marketSuccessColor))
-				})
-			}, func() {
-				busy := ui.NewMemo(func() bool {
-					in.rev.Get()
-					return in.busy && strings.EqualFold(in.repo.Get(), repo)
-				})
-				btn := ui.ButtonBase().Key("install").Style(
-					style.Height(28), style.Padding(0, 14), style.Radius(14),
-					style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
-					style.Background(p.button), style.TextColor(p.onButton),
-					style.Hover(style.Background(pillButtonHover)),
-					style.Pressed(style.Scale(0.96)),
-					style.Opacity(func() float32 {
-						if busy.Get() {
-							return 0.55
-						}
-						return 1
-					}),
-					pillBtnTransition,
-				).FocusRing(false).Label(Tf("Install %s", name)).Disabled(busy.Get)
-				btn.Children(func() {
-					ui.Text(func() string {
-						if busy.Get() {
-							return T("Downloading…")
-						}
-						return T("Install")
-					}).Style(style.FontSize(12), style.FontWeight(600), style.SingleLine(true))
-				})
-				btn.OnClick(func() {
-					if !busy.Peek() {
-						a.installRepo(repo)
-					}
-				})
-			})
+			head.OnClick(func() { a.openListingDetail(entry) })
+			a.registryAction(p, entry, false)
 		})
 
-		// Description (opens detail dialog on click).
-		desc := listing.Description
-		if desc == "" {
-			desc = listing.Repo
-		}
-		descBtn := ui.ButtonBase().Key("open-desc").Style(
+		desc := ui.ButtonBase().Key("open-desc").Style(
 			style.Direction(style.Vertical), style.Align(style.Stretch), style.Justify(style.Start),
 			style.Grow(1), style.MinHeight(38),
-		).FocusRing(false).Label(name)
-		descBtn.Children(func() {
-			ui.Text(desc).Style(style.FontSize(13), style.TextColor(marketDescColor), style.LineHeight(1.45), style.MaxLines(2))
+		).FocusRing(false).Label(entry.Name)
+		desc.Children(func() {
+			ui.Text(entry.Description).Style(style.FontSize(13), style.TextColor(marketDescColor), style.LineHeight(1.45), style.MaxLines(2))
 		})
-		descBtn.OnClick(func() { a.openListingDetail(listing) })
+		desc.OnClick(func() { a.openListingDetail(entry) })
 
-		// Footer metadata: Sources kind + Stars + GitHub repo link.
-		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+		ui.Row().Style(style.Gap(10), style.Align(style.Center), style.MinHeight(26)).Children(func() {
 			ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
 				ui.Icon(iconPlug).Style(style.Width(12.5), style.Height(12.5), style.TextColor(marketKindColor), style.NoShrink(true))
-				ui.Text(T("Sources")).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(marketKindColor), style.SingleLine(true))
-			})
-			ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
-				ui.Icon(iconStar).Style(style.Width(12.5), style.Height(12.5), style.TextColor(p.faint), style.NoShrink(true))
-				ui.Text(count(listing.Stars)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.muted), style.SingleLine(true))
+				ui.Text(categoryLabel(entry.Category)).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(marketKindColor), style.SingleLine(true))
 			})
 			ui.Spacer()
-			ui.Link(listing.Repo, listing.URL).Style(
-				style.Font("SF Mono"), style.FontSize(11.5), style.TextColor(p.muted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0),
-			).Tooltip(T("Open on GitHub"))
+			a.registryRemoveButton(p, entry)
 		})
+		a.registryActionError(p, entry.ID)
+	})
+}
+
+func (a *app) registryAction(p palette, entry plugin.RegistryEntry, fullWidth bool) {
+	in := &a.installer
+	status := ui.NewMemo(func() registryStatus {
+		a.libsRev.Get()
+		_, state := a.registryPlugin(entry)
+		return state
+	})
+	ui.DynamicOn(status.Get, func(state registryStatus) {
+		if state == registryInstalled {
+			ui.Row().Style(style.Gap(4), style.Align(style.Center), style.Height(28), style.NoShrink(true)).Children(func() {
+				ui.Icon(iconCheck).Style(style.Width(13), style.Height(13), style.TextColor(marketSuccessColor))
+				ui.Text(T("Installed")).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(marketSuccessColor))
+			})
+			return
+		}
+		label, accessible, busyLabel := T("Install"), Tf("Install %s", entry.Name), T("Downloading…")
+		if state == registryUpdate {
+			label, accessible, busyLabel = T("Update"), Tf("Update %s", entry.Name), T("Updating…")
+		}
+		busy := func() bool {
+			in.rev.Get()
+			return in.changing(entry.ID)
+		}
+		btn := ui.ButtonBase().Key("registry-action").Style(
+			style.Height(28), style.Padding(0, 14), style.Radius(14), style.NoShrink(true),
+			style.Align(style.Center), style.Justify(style.Center), style.Background(p.button), style.TextColor(p.onButton),
+			style.Hover(style.Background(pillButtonHover)), style.Pressed(style.Scale(0.96)), pillBtnTransition,
+			style.Opacity(func() float32 {
+				if busy() {
+					return 0.55
+				}
+				return 1
+			}),
+		).Label(accessible).Disabled(busy)
+		if fullWidth {
+			btn.Style(style.Width(style.Fill), style.Height(36), style.Radius(18))
+		}
+		btn.Children(func() {
+			ui.Text(func() string {
+				in.rev.Get()
+				if in.removing[entry.ID] {
+					return T("Removing…")
+				}
+				if in.updating[entry.ID] {
+					return busyLabel
+				}
+				return label
+			}).Style(style.FontSize(12), style.FontWeight(600), style.SingleLine(true))
+		})
+		btn.OnClick(func() { a.installRegistryPlugin(entry) })
+	})
+}
+
+func (a *app) registryRemoveButton(p palette, entry plugin.RegistryEntry) {
+	ui.Show(func() bool {
+		a.libsRev.Get()
+		return a.libOfAll(entry.ID) != nil
+	}, func() {
+		pillButton(nil, T("Remove"), style.Transparent, marketSoftRed).
+			Key("registry-remove").Label(Tf("Remove %s", entry.Name)).
+			Style(style.Height(26), style.Hover(style.Background(marketSoftRedHover))).
+			Disabled(func() bool {
+				a.libsRev.Get()
+				a.installer.rev.Get()
+				lib := a.libOfAll(entry.ID)
+				return lib == nil || !a.canRemovePlugin(lib)
+			}).OnClick(func() {
+			if lib := a.libOfAll(entry.ID); lib != nil {
+				a.removePlugin(lib)
+			}
+		})
+	})
+}
+
+func (a *app) registryActionError(p palette, id string) {
+	message := func() string {
+		a.installer.rev.Get()
+		return a.installer.updateErr[id]
+	}
+	ui.Show(func() bool { return message() != "" }, func() {
+		ui.Text(message).Style(style.FontSize(12), style.TextColor(marketSoftRed), style.MaxLines(3))
 	})
 }
 
@@ -1063,8 +1004,8 @@ func (a *app) pluginDetailDialog(p palette) {
 	d.init()
 
 	type detailKey struct {
-		libID string
-		repo  string
+		libID   string
+		entryID string
 	}
 	keyMemo := ui.NewMemo(func() detailKey {
 		d.rev.Get()
@@ -1076,7 +1017,7 @@ func (a *app) pluginDetailDialog(p palette) {
 			return detailKey{}
 		}
 		if d.listing != nil {
-			return detailKey{repo: d.listing.Repo}
+			return detailKey{entryID: d.listing.ID}
 		}
 		return detailKey{}
 	})
@@ -1106,7 +1047,7 @@ func (a *app) pluginDetailDialog(p palette) {
 				}
 				return
 			}
-			if k.repo != "" && d.listing != nil {
+			if k.entryID != "" && d.listing != nil {
 				a.communityDetailContent(*d.listing, p)
 			}
 		})
@@ -1123,8 +1064,10 @@ func (a *app) installedDetailContent(lib *library, p palette) {
 	originLabel := T("From this computer")
 	if isLocal {
 		originLabel = T("Built-in")
-	} else if repoURL != "" {
+	} else if githubOrigin(plug) != nil {
 		originLabel = T("GitHub")
+	} else if repoURL != "" {
+		originLabel = T("Official Registry")
 	}
 
 	enabled := ui.NewMemo(func() bool {
@@ -1320,7 +1263,7 @@ func (a *app) installedDetailContent(lib *library, p palette) {
 				}
 
 				if plug != nil {
-					if plug.Origin() != nil {
+					if githubOrigin(plug) != nil {
 						detailOutlineButton(p, "detail-check-update", T("Check for Updates"), func() {
 							a.checkPluginUpdate(lib)
 						})
@@ -1334,8 +1277,7 @@ func (a *app) installedDetailContent(lib *library, p palette) {
 					rmDisabled := func() bool {
 						a.libsRev.Get()
 						in.rev.Get()
-						last := len(a.libs) == 1 && a.libs[0] == lib
-						return last || in.updating[lib.id]
+						return !a.canRemovePlugin(lib)
 					}
 					rm := ui.ButtonBase().Key("detail-remove").Style(
 						style.Width(style.Fill), style.Height(34), style.Radius(17), style.Gap(6),
@@ -1364,7 +1306,7 @@ func (a *app) installedDetailContent(lib *library, p palette) {
 		ui.Box().Style(style.Width(1), style.NoShrink(true), style.Background(p.line))
 
 		// Right Detail, Capabilities, Permissions & Configuration Pane.
-		ui.ScrollView().Key("detail-scroll-" + lib.id).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.MinHeight(0)).Children(func() {
+		ui.ScrollView().Key("detail-scroll-"+lib.id).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.MinHeight(0)).Children(func() {
 			ui.Column().Style(style.Padding(22), style.Gap(16)).Children(func() {
 				// Top header + Close button.
 				detailCloseHeader(p, a.closePluginDetail)
@@ -1458,129 +1400,56 @@ func (a *app) installedDetailContent(lib *library, p palette) {
 	})
 }
 
-// communityDetailContent builds the 2-column detail modal for a Community GitHub listing.
-func (a *app) communityDetailContent(listing plugin.Listing, p palette) {
-	in := &a.installer
-	in.init()
-	installedMemo := ui.NewMemo(func() bool {
-		a.libsRev.Get()
-		return a.installedRepos()[strings.ToLower(listing.Repo)]
-	})
-	busyMemo := ui.NewMemo(func() bool {
-		in.rev.Get()
-		return in.busy && strings.EqualFold(in.repo.Get(), listing.Repo)
-	})
-
+// communityDetailContent keeps the registry entry in the same two-column detail layout.
+func (a *app) communityDetailContent(entry plugin.RegistryEntry, p palette) {
 	ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch), style.MinHeight(0)).Children(func() {
-		// Left Identity, Facts & Actions Rail (224pt).
 		ui.Column().Style(
-			style.Width(224), style.NoShrink(true),
-			style.Background(p.sidebar),
+			style.Width(224), style.NoShrink(true), style.Background(p.sidebar),
 			style.Padding(22), style.Gap(20),
 		).Children(func() {
 			ui.Column().Style(style.Gap(10)).Children(func() {
-				a.listingIconTray(listing, 56, 14)
-				ui.Column().Style(style.Gap(4)).Children(func() {
-					ui.Text(listing.Name).Style(style.FontSize(17), style.FontWeight(700), style.TextColor(p.text), style.MaxLines(2))
-					ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
-						ui.Icon(iconGlobe).Style(style.Width(12.5), style.Height(12.5), style.TextColor(marketSuccessColor), style.NoShrink(true))
-						ui.Text(listing.Owner).Style(style.FontSize(11.5), style.FontWeight(500), style.TextColor(marketSuccessColor), style.SingleLine(true))
-					})
+				monogramSized(entry.Name, entry.ID, 56, 14)
+				ui.Text(entry.Name).Style(style.FontSize(17), style.FontWeight(700), style.TextColor(p.text), style.MaxLines(2))
+				ui.Text(categoryLabel(entry.Category)).Style(style.FontSize(11.5), style.FontWeight(500), style.TextColor(marketSuccessColor))
+				detailFactRow(p, T("Version"), func() {
+					ui.Text(entry.Version).Style(style.FontSize(12), style.TextColor(p.text))
 				})
-				ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
-					detailFactRow(p, T("Status"), func() {
-						ui.Text(func() string {
-							if installedMemo.Get() {
-								return T("Installed")
-							}
-							return T("Not Installed")
-						}).Style(
-							style.FontSize(12), style.FontWeight(500),
-							style.TextColor(func() style.Color {
-								if installedMemo.Get() {
-									return marketSuccessColor
-								}
-								return p.muted
-							}),
-						)
-					})
-					detailFactRow(p, "GitHub", func() {
-						ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
-							ui.Icon(iconStar).Style(style.Width(12), style.Height(12), style.TextColor(p.muted))
-							ui.Text(count(listing.Stars)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.text))
-						})
-					})
-				})
-			})
-
-			ui.Spacer()
-
-			ui.Column().Style(style.Gap(8)).Children(func() {
-				ui.Show(installedMemo.Get, func() {
-					ui.Row().Style(
-						style.Width(style.Fill), style.Height(36), style.Radius(18),
-						style.Background(p.bg), style.BorderWidth(1), style.BorderColor(p.line),
-						style.Align(style.Center), style.Justify(style.Center), style.Gap(6),
-					).Children(func() {
-						ui.Icon(iconCheck).Style(style.Width(13), style.Height(13), style.TextColor(marketSuccessColor))
-						ui.Text(T("Installed")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(marketSuccessColor))
-					})
-				}, func() {
-					btn := ui.ButtonBase().Key("detail-install").Style(
-						style.Width(style.Fill), style.Height(36), style.Radius(18),
-						style.Align(style.Center), style.Justify(style.Center),
-						style.Background(p.button), style.TextColor(p.onButton),
-						style.Hover(style.Background(pillButtonHover)),
-						style.Pressed(style.Scale(0.97)),
-						style.Opacity(func() float32 {
-							if busyMemo.Get() {
-								return 0.55
-							}
-							return 1
-						}),
-						pillBtnTransition,
-					).FocusRing(false).Disabled(busyMemo.Get).Label(Tf("Install %s", listing.Name))
-					btn.Children(func() {
-						ui.Text(func() string {
-							if busyMemo.Get() {
-								return T("Downloading…")
-							}
-							return T("Install")
-						}).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true))
-					})
-					btn.OnClick(func() {
-						if !busyMemo.Peek() {
-							a.closePluginDetail()
-							a.installRepo(listing.Repo)
-						}
-					})
-				})
-				if listing.URL != "" {
-					detailOutlineButton(p, "detail-github", T("Open on GitHub"), func() {
-						mygo.Shell.OpenExternal(listing.URL)
+				if entry.MinAppVersion != "" {
+					detailFactRow(p, T("Minimum App Version"), func() {
+						ui.Text(entry.MinAppVersion).Style(style.FontSize(12), style.TextColor(p.text))
 					})
 				}
+			})
+			ui.Spacer()
+			ui.Column().Style(style.Gap(8)).Children(func() {
+				a.registryAction(p, entry, true)
+				a.registryRemoveButton(p, entry)
+				a.registryActionError(p, entry.ID)
 			})
 		})
 
 		ui.Box().Style(style.Width(1), style.NoShrink(true), style.Background(p.line))
 
-		// Right About Pane.
-		ui.ScrollView().Key("detail-comm-" + listing.Repo).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.MinHeight(0)).Children(func() {
+		ui.ScrollView().Key("detail-comm-"+entry.ID).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.MinHeight(0)).Children(func() {
 			ui.Column().Style(style.Padding(22), style.Gap(16)).Children(func() {
 				detailCloseHeader(p, a.closePluginDetail)
-				desc := listing.Description
-				if desc == "" {
-					desc = T("Plugins made by others bring music from more places. Install only those you trust.")
+				ui.Text(entry.Description).Style(style.FontSize(13.5), style.TextColor(p.text), style.LineHeight(1.5))
+				dashedDivider(p.line)
+				for _, info := range []struct{ label, value string }{
+					{T("Plugin ID"), entry.ID},
+					{T("License"), entry.License},
+					{T("Network"), strings.Join(entry.Permissions.Network, ", ")},
+					{T("Programs"), strings.Join(entry.Permissions.Process, ", ")},
+				} {
+					if info.value != "" {
+						ui.Column().Style(style.Gap(4)).Children(func() {
+							ui.Text(info.label).Style(style.FontSize(11.5), style.FontWeight(500), style.TextColor(p.muted))
+							ui.Text(info.value).Style(style.FontSize(12), style.TextColor(p.text))
+						})
+					}
 				}
-				ui.Text(desc).Style(style.FontSize(13.5), style.TextColor(p.text), style.LineHeight(1.5))
-				dashedDivider(p.line).Style(style.Margin(0, 0))
-				ui.Column().Style(style.Gap(6)).Children(func() {
-					ui.Text(T("Repository")).Style(style.FontSize(11.5), style.FontWeight(500), style.TextColor(p.muted))
-					ui.Row().Style(style.Background(p.sidebar), style.Padding(8, 12), style.Radius(10), style.Align(style.Center)).Children(func() {
-						ui.Link(listing.Repo, listing.URL).Style(style.Font("SF Mono"), style.FontSize(12), style.TextColor(p.text), style.SingleLine(true))
-					})
-				})
+				ui.Link(T("Official Registry"), "https://github.com/"+plugin.OfficialRegistry).
+					Style(style.FontSize(12), style.TextColor(p.muted))
 			})
 		})
 	})
@@ -1789,7 +1658,7 @@ func pluginIcon(lib *library) string {
 	if icon := plug.Icon(); icon != "" {
 		return icon
 	}
-	if o := plug.Origin(); o != nil {
+	if o := githubOrigin(plug); o != nil {
 		owner, _, _ := strings.Cut(o.Repo, "/")
 		return ownerAvatar(owner)
 	}
@@ -1821,39 +1690,6 @@ func (a *app) pluginIconTray(lib *library, size, radius float32) {
 	ui.Box().Style(style.Width(size), style.Height(size), style.Radius(radius), style.Background(marketTrayBg), style.NoShrink(true)).Children(func() {
 		ui.Show(func() bool { return op.Get() < 1 }, func() {
 			monogramSized(lib.name(), lib.id, size, radius)
-		})
-		ui.Show(func() bool { return bmpMemo.Get() != nil }, func() {
-			ui.Image(func() ui.ImageSource { return bmpMemo.Get() }).Fit(ui.Cover).Style(
-				style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
-				style.Radius(radius), ui.LiveOpacity(op),
-			)
-		})
-	})
-}
-
-// listingIconTray renders a community GitHub listing's avatar inside a rounded tray.
-func (a *app) listingIconTray(l plugin.Listing, size, radius float32) {
-	if l.Avatar == "" {
-		monogramSized(l.Name, l.Repo, size, radius)
-		return
-	}
-	key := sized(l.Avatar, int(size*3))
-	if bmp := bitmap(a.art.get(key, false)); bmp != nil {
-		ui.Box().Style(style.Width(size), style.Height(size), style.Radius(radius), style.Background(marketTrayBg), style.NoShrink(true)).Children(func() {
-			artImage(bmp, radius)
-		})
-		return
-	}
-	bmpMemo := ui.NewMemo(func() *ui.Bitmap { return bitmap(a.art.watch(key, false)) })
-	op := ui.NewAnimated(0, artFade)
-	ui.Watch(bmpMemo.Get, func(bmp, _ *ui.Bitmap) {
-		if bmp != nil {
-			op.Set(1)
-		}
-	})
-	ui.Box().Style(style.Width(size), style.Height(size), style.Radius(radius), style.Background(marketTrayBg), style.NoShrink(true)).Children(func() {
-		ui.Show(func() bool { return op.Get() < 1 }, func() {
-			monogramSized(l.Name, l.Repo, size, radius)
 		})
 		ui.Show(func() bool { return bmpMemo.Get() != nil }, func() {
 			ui.Image(func() ui.ImageSource { return bmpMemo.Get() }).Fit(ui.Cover).Style(

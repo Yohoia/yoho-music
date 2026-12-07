@@ -6,44 +6,29 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sync"
+	"sync/atomic"
 	"testing"
 
-	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"yoho-music/internal/music"
 	"yoho-music/internal/plugin"
 )
 
-// communityAsk is a page of the community's plugins asked for.
-type communityAsk struct {
-	query string
-	page  int
-}
-
-// fakeCommunity has the plugins on GitHub answer with answer, keeping what was
-// asked, which a test reads once the answer has been posted.
-func fakeCommunity(t *testing.T, answer func(query string, page int) (*plugin.CommunityPage, error)) *[]communityAsk {
+func fakeCommunity(t *testing.T, answer func() (*plugin.Registry, error)) *atomic.Int32 {
 	t.Helper()
-	var (
-		mu    sync.Mutex
-		asked []communityAsk
-	)
+	asked := new(atomic.Int32)
 	was := fetchCommunity
 	t.Cleanup(func() { fetchCommunity = was })
-	fetchCommunity = func(query string, page int) (*plugin.CommunityPage, error) {
-		mu.Lock()
-		asked = append(asked, communityAsk{query, page})
-		mu.Unlock()
-		return answer(query, page)
+	fetchCommunity = func() (*plugin.Registry, error) {
+		asked.Add(1)
+		return answer()
 	}
-	return &asked
+	return asked
 }
 
-// listings answers with list, a page with nothing after it.
-func listings(list ...plugin.Listing) func(string, int) (*plugin.CommunityPage, error) {
-	return func(string, int) (*plugin.CommunityPage, error) { return &plugin.CommunityPage{Listings: list}, nil }
+func listings(list ...plugin.RegistryEntry) func() (*plugin.Registry, error) {
+	return func() (*plugin.Registry, error) { return &plugin.Registry{Plugins: list}, nil }
 }
 
 // openCommunity clicks Plugins in the sidebar and then the Community tab.
@@ -57,115 +42,106 @@ func openCommunity(t *testing.T, tt *ui.Tester) {
 	}
 }
 
-// Plugins in the sidebar opens on the plugins installed, and its Community tab
-// lists those on GitHub, asking it once in a while: Install on one downloads it
-// to ask about, installing nothing by itself, and one installed already has no
-// Install.
-func TestCommunityInstallsAPlugin(t *testing.T) {
-	asked := fakeCommunity(t, listings(plugin.Listing{Repo: "O/GH", Name: "gh"}, plugin.Listing{Repo: "x/radio", Name: "radio"}))
-	fetched := make(chan string, 1)
-	was := fetchPlugin
-	defer func() { fetchPlugin = was }()
-	fetchPlugin = func(repo, dir string) (*plugin.Pending, error) {
-		fetched <- repo
-		return &plugin.Pending{Release: plugin.Release{Repo: repo}, Manifest: plugin.Manifest{ID: "radio", Name: "Radio"}}, nil
-	}
-	a := newTestApp()
-	addFake(a, githubPlugin(t))
-	libs := len(a.allLibs)
-	ch := posts(a)
-	tt := ui.NewTester(a.view, 1200, 800)
-	tt.Frame()
-
-	if err := tt.Click("Plugins"); err != nil {
+// A community card installs and hot-registers its connector, and Remove takes it out immediately.
+func TestCommunityInstallsAndRemoves(t *testing.T) {
+	entry := plugin.RegistryEntry{ID: "market-radio", Name: "Market Radio", Version: "1.0.0"}
+	asked := fakeCommunity(t, listings(entry))
+	from := t.TempDir()
+	if err := os.WriteFile(filepath.Join(from, "plugin.json"), []byte(`{"id":"market-radio","name":"Market Radio","version":"1.0.0"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	if a.route.Peek().page != pagePlugins || a.route.Peek().id != "" {
-		t.Fatalf("on %+v", a.route.Peek())
-	}
-	if len(*asked) != 0 {
-		t.Error("asked GitHub before the Community tab showed")
-	}
-	if err := tt.Click("Community"); err != nil {
+	if err := os.WriteFile(filepath.Join(from, "index.js"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runPost(t, ch)
-	tt.Frame()
-	if _, ok := tt.Find("Install gh"); ok {
-		t.Error("offers to install a plugin that is, from the same repository written otherwise")
+	t.Cleanup(func() { os.RemoveAll(filepath.Join(pluginsDir(), entry.ID)) })
+	wasFetch, wasTrash := fetchRegistryPlugin, trashItem
+	t.Cleanup(func() { fetchRegistryPlugin, trashItem = wasFetch, wasTrash })
+	requested := make(chan string, 1)
+	fetchRegistryPlugin = func(got plugin.RegistryEntry, dir string) (*plugin.Pending, error) {
+		requested <- got.ID
+		return plugin.Open(from, dir)
 	}
-	if err := tt.Click("Install radio"); err != nil {
-		t.Fatal(err)
+	trashed := make(chan string, 1)
+	trashItem = func(path string) error {
+		trashed <- path
+		return os.RemoveAll(path)
 	}
-	if got := wait(t, fetched, "the download"); got != "x/radio" {
-		t.Fatalf("downloaded %q", got)
-	}
-	if a.route.Peek().page != pagePlugins || a.route.Peek().id != communityTab {
-		t.Errorf("left the tab for %+v", a.route.Peek())
-	}
-	runPost(t, ch)
-	if !a.installer.open.Peek() || a.installer.pending == nil || a.installer.pending.Manifest.ID != "radio" {
-		t.Fatalf("asks about %v", a.installer.pending)
-	}
-	if len(a.allLibs) != libs {
-		t.Error("installed it without asking")
-	}
-	tt.Frame()
-	if err := tt.Click("Cancel"); err != nil {
-		t.Fatal(err)
-	}
-	settled(tt)
-
-	// Back from Home goes to the tab it was on.
-	a.open(route{page: pageHome})
-	tt.Frame()
-	a.back()
-	tt.Frame()
-	if a.route.Peek().id != communityTab {
-		t.Errorf("back went to %+v", a.route.Peek())
-	}
-	if len(*asked) != 1 {
-		t.Errorf("asked GitHub %v, coming back to the page", *asked)
-	}
-	settled(tt)
-}
-
-// The plugins failing to load, Retry asks GitHub again and lists them.
-func TestCommunityRetries(t *testing.T) {
-	failed := false
-	asked := fakeCommunity(t, func(q string, page int) (*plugin.CommunityPage, error) {
-		if !failed {
-			failed = true
-			return nil, errors.New("GitHub says to slow down")
-		}
-		return listings(plugin.Listing{Repo: "x/radio", Name: "radio"})(q, page)
-	})
 	a := newTestApp()
 	ch := posts(a)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	openCommunity(t, tt)
 	runPost(t, ch)
-	tt.Frame()
-	if err := tt.Click("Retry"); err != nil {
+	settled(tt)
+	if err := tt.Click("Install Market Radio"); err != nil {
 		t.Fatal(err)
 	}
+	if got := wait(t, requested, "connector download"); got != entry.ID {
+		t.Fatalf("downloaded %q", got)
+	}
 	runPost(t, ch)
-	tt.Frame()
-	if len(*asked) != 2 {
-		t.Errorf("asked GitHub %v", *asked)
-	}
-	if _, ok := tt.Find("Install radio"); !ok {
-		t.Error("doesn't list the plugins once they load")
-	}
 	settled(tt)
+	lib, state := a.registryPlugin(entry)
+	if state != registryInstalled || lib == nil || !slices.Contains(a.libs, lib) || a.installer.open.Peek() {
+		t.Fatal("connector did not register after one click")
+	}
+	if err := tt.Click("Remove Market Radio"); err != nil {
+		t.Fatal(err)
+	}
+	if a.libOfAll(entry.ID) != nil {
+		t.Fatal("connector remains registered after clicking Remove")
+	}
+	if got := wait(t, trashed, "connector folder"); got != filepath.Join(pluginsDir(), entry.ID) {
+		t.Fatalf("trashed %q", got)
+	}
+	runPost(t, ch)
+	if _, err := os.Stat(filepath.Join(pluginsDir(), entry.ID)); !os.IsNotExist(err) {
+		t.Fatalf("plugin folder remains: %v", err)
+	}
+	a.open(route{page: pageHome})
+	tt.Frame()
+	a.back()
+	settled(tt)
+	if a.route.Peek().id != communityTab || asked.Load() != 1 || a.community.loading {
+		t.Fatal("returning to the community did not reuse its successful index")
+	}
 }
 
-// Installing a plugin from the Community tab shows it on the Installed tab,
-// marked, until the listener leaves the tab.
+// Retry reloads both an unavailable registry and an empty one, and Refresh fetches a new index.
+func TestCommunityRetriesAndRefreshes(t *testing.T) {
+	n := 0
+	asked := fakeCommunity(t, func() (*plugin.Registry, error) {
+		n++
+		switch n {
+		case 1:
+			return nil, errors.New("registry unavailable")
+		case 2:
+			return &plugin.Registry{}, nil
+		default:
+			return &plugin.Registry{Plugins: []plugin.RegistryEntry{{ID: "radio", Name: "Radio"}}}, nil
+		}
+	})
+	a := newTestApp()
+	ch := posts(a)
+	tt := ui.NewTester(a.view, 1200, 800)
+	tt.Frame()
+	openCommunity(t, tt)
+	for _, label := range []string{"Retry", "Retry", "Refresh Registry"} {
+		runPost(t, ch)
+		settled(tt)
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runPost(t, ch)
+	if asked.Load() != 4 || len(a.community.index.Plugins) != 1 {
+		t.Fatal("community did not load the index")
+	}
+}
+
+// Confirming a manual install shows its card on the Installed tab.
 func TestInstallShowsThePlugin(t *testing.T) {
-	fakeCommunity(t, listings(plugin.Listing{Repo: "x/radio", Name: "radio"}))
+	fakeCommunity(t, listings(plugin.RegistryEntry{ID: "radio", Name: "Radio"}))
 	src := t.TempDir()
 	os.WriteFile(filepath.Join(src, "plugin.json"), []byte(`{"id":"shown","name":"Shown"}`), 0o644)
 	os.WriteFile(filepath.Join(src, "index.js"), []byte(""), 0o644)
@@ -179,9 +155,7 @@ func TestInstallShowsThePlugin(t *testing.T) {
 	openCommunity(t, tt)
 	runPost(t, ch)
 	tt.Frame()
-	if err := tt.Click("Install radio"); err != nil {
-		t.Fatal(err)
-	}
+	a.installRepo("x/radio")
 	runPost(t, ch)
 	settled(tt)
 	if err := tt.Click("Install Shown"); err != nil {
@@ -235,99 +209,64 @@ func TestInstalledScrollsIntoView(t *testing.T) {
 	}
 }
 
-// Coming to the end of the Community tab's plugins loads their next page, until
-// GitHub says there are no more.
-func TestCommunityPages(t *testing.T) {
-	asked := fakeCommunity(t, func(_ string, page int) (*plugin.CommunityPage, error) {
-		if page == 1 {
-			return &plugin.CommunityPage{Listings: []plugin.Listing{{Repo: "x/a", Name: "a"}, {Repo: "x/b", Name: "b"}}, More: true}, nil
-		}
-		return &plugin.CommunityPage{Listings: []plugin.Listing{{Repo: "x/c", Name: "c"}}}, nil
-	})
+// Typing and clicking a category filter the local catalog without making another request.
+func TestCommunitySearch(t *testing.T) {
+	asked := fakeCommunity(t, listings(
+		plugin.RegistryEntry{ID: "alpha", Name: "Alpha", Description: "国内音乐", Category: plugin.Domestic},
+		plugin.RegistryEntry{ID: "radio", Name: "Radio", Description: "国内电台", Category: plugin.Podcast},
+	))
 	a := newTestApp()
 	ch := posts(a)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	openCommunity(t, tt)
-	runPost(t, ch)
-	tt.Frame()
 	runPost(t, ch)
 	settled(tt)
-	if want := []communityAsk{{"", 1}, {"", 2}}; !slices.Equal(*asked, want) {
-		t.Errorf("asked for %v", *asked)
-	}
-	if _, ok := tt.Find("Install c"); !ok || len(a.community.list) != 3 {
-		t.Errorf("lists %d plugins", len(a.community.list))
-	}
-}
-
-// Enter in the Community tab's field searches GitHub for what's written, not each
-// letter; emptied, the list is of all the plugins again. An answer to a search
-// that another took the place of is dropped, as it was asked for first.
-func TestCommunitySearch(t *testing.T) {
-	cleared := make(chan struct{}, 1)
-	releaseClear := make(chan struct{})
-	emptyCount := 0
-	asked := fakeCommunity(t, func(q string, _ int) (*plugin.CommunityPage, error) {
-		switch q {
-		case "":
-			emptyCount++
-			if emptyCount == 2 {
-				cleared <- struct{}{}
-				<-releaseClear
-			}
-			return &plugin.CommunityPage{Listings: []plugin.Listing{{Repo: "x/a", Name: "a"}, {Repo: "x/b", Name: "b"}}}, nil
-		case "radio":
-			return &plugin.CommunityPage{Listings: []plugin.Listing{{Repo: "x/radio", Name: "radio"}}}, nil
-		}
-		return &plugin.CommunityPage{}, nil
-	})
-	a := newTestApp()
-	ch := posts(a)
-	tt := ui.NewTester(a.view, 1200, 800)
-	tt.Frame()
-	openCommunity(t, tt)
-	runPost(t, ch)
-	tt.Frame()
-
 	if err := tt.Click("Search Plugins"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Type("radio")
-	tt.Frame()
-	if len(*asked) != 1 {
-		t.Fatalf("searched as it was typed: %v", *asked)
+	tt.Type("RADIO")
+	settled(tt)
+	if _, ok := tt.Find("Install Radio"); !ok {
+		t.Fatal("matching action is hidden")
 	}
-	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
-	runPost(t, ch)
-	tt.Frame()
-	if _, ok := tt.Find("Install radio"); !ok {
-		t.Fatalf("doesn't list what it found: %q", tt.Texts())
+	if _, ok := tt.Find("Install Alpha"); ok {
+		t.Fatal("nonmatching action remains")
 	}
-	if _, ok := tt.Find("Install a"); ok {
-		t.Error("still lists what it didn't find")
+	if err := tt.Click("Domestic"); err != nil {
+		t.Fatal(err)
 	}
-
-	// Emptied, it lists them all again; searching before that answers, the
-	// answer about them all is dropped.
+	settled(tt)
+	if _, ok := tt.Find("Install Radio"); ok {
+		t.Fatal("podcast action remains under Domestic")
+	}
 	if err := tt.Click("Clear Search"); err != nil {
 		t.Fatal(err)
 	}
-	wait(t, cleared, "cleared search")
-	tt.Frame()
-	tt.Type("zzz")
-	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
-	close(releaseClear)
-	runPost(t, ch)
-	runPost(t, ch)
 	settled(tt)
-	if want := []communityAsk{{"", 1}, {"radio", 1}, {"", 1}, {"zzz", 1}}; !slices.Equal(*asked, want) {
-		t.Errorf("asked for %v", *asked)
+	if _, ok := tt.Find("Install Alpha"); !ok || asked.Load() != 1 || a.community.loading {
+		t.Fatal("clear did not reuse the filtered local index")
 	}
-	if _, ok := tt.Find("No plugins found for “zzz”"); !ok || len(a.community.list) != 0 {
-		t.Errorf("lists %d plugins, saying %q", len(a.community.list), tt.Texts())
+}
+
+// Registry state follows the plugin ID and manifest version even for a manual GitHub install.
+func TestRegistryMatchesInstalledID(t *testing.T) {
+	a := newTestApp()
+	p := githubPlugin(t)
+	lib := addFake(a, p)
+	id := lib.id
+	for _, tc := range []struct {
+		id, version string
+		want        registryStatus
+	}{
+		{"different-id", "2", registryAvailable},
+		{id, p.Info().Version, registryInstalled},
+		{id, "9.0.0", registryUpdate},
+	} {
+		gotLib, got := a.registryPlugin(plugin.RegistryEntry{ID: tc.id, Version: tc.version})
+		if got != tc.want || (tc.want != registryAvailable && gotLib != lib) {
+			t.Errorf("%s %s: got %v, want %v", tc.id, tc.version, got, tc.want)
+		}
 	}
 }
 
@@ -407,44 +346,41 @@ func TestPluginInstalledSearchFilter(t *testing.T) {
 	}
 }
 
-// Clicking a Community listing card opens its 2-column detail dialog where
-// Install triggers the plugin download and confirmation flow.
-func TestCommunityDetailDialogInstalls(t *testing.T) {
-	fakeCommunity(t, listings(plugin.Listing{Repo: "x/jazz", Name: "jazz", Owner: "x", Description: "Jazz streams", Stars: 99}))
-	fetched := make(chan string, 1)
-	was := fetchPlugin
-	defer func() { fetchPlugin = was }()
-	fetchPlugin = func(repo, dir string) (*plugin.Pending, error) {
-		fetched <- repo
-		return &plugin.Pending{Release: plugin.Release{Repo: repo}, Manifest: plugin.Manifest{ID: "jazz", Name: "Jazz"}}, nil
-	}
+// Updating from a community detail dialog stages the registry entry for that installed ID.
+func TestCommunityDetailDialogUpdates(t *testing.T) {
 	a := newTestApp()
+	lib := addFake(a, githubPlugin(t))
+	entry := plugin.RegistryEntry{ID: lib.id, Name: "Registry Radio", Version: "9.0.0"}
+	fakeCommunity(t, listings(entry))
+	fetched := make(chan plugin.RegistryEntry, 1)
+	was := fetchRegistryPlugin
+	defer func() { fetchRegistryPlugin = was }()
+	fetchRegistryPlugin = func(entry plugin.RegistryEntry, dir string) (*plugin.Pending, error) {
+		fetched <- entry
+		return nil, plugin.ErrRegistryChecksum
+	}
 	ch := posts(a)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	openCommunity(t, tt)
 	runPost(t, ch)
 	settled(tt)
-	if err := tt.Click("View details for jazz"); err != nil {
+	if err := tt.Click("View details for Registry Radio"); err != nil {
 		t.Fatal(err)
 	}
 	settled(tt)
 	if !a.pluginDetail.open.Peek() {
 		t.Fatal("community detail dialog did not open")
 	}
-	if err := tt.Click("Install jazz"); err != nil {
+	if err := tt.Click("Update Registry Radio"); err != nil {
 		t.Fatal(err)
 	}
-	if got := wait(t, fetched, "community install"); got != "x/jazz" {
-		t.Fatalf("downloaded %q", got)
+	if got := wait(t, fetched, "registry update"); got.ID != entry.ID || got.Version != entry.Version {
+		t.Fatalf("downloaded %s %s", got.ID, got.Version)
 	}
 	runPost(t, ch)
-	settled(tt)
-	if a.pluginDetail.open.Peek() {
-		t.Error("detail dialog stayed open after starting install")
-	}
-	if !a.installer.open.Peek() || a.installer.pending == nil {
-		t.Error("install confirmation dialog did not open")
+	if a.libOfAll(lib.id) != lib || a.installer.updateErr[lib.id] == "" {
+		t.Fatal("a failed update did not preserve the installed library and report its error")
 	}
 }
 
@@ -529,16 +465,11 @@ func TestCommunityFrame(t *testing.T) {
 	dir := framesDir(t)
 	for _, dark := range []bool{false, true} {
 		a := newTestApp()
-		addFake(a, githubPlugin(t))
-		a.community.list = []plugin.Listing{
-			{Repo: "o/gh", Name: "gh", Owner: "o", Avatar: "cover:0", Description: "Songs, albums and playlists from GH, with lyrics and comments.", Stars: 1280},
-			{Repo: "x/radio", Name: "radio", Owner: "x", Avatar: "cover:1", Description: "Thousands of internet radio stations.", Stars: 42},
-			{Repo: "y/podcasts", Name: "podcasts", Owner: "y", Avatar: "cover:2", Stars: 3},
-		}
-		for i, c := range [][2]style.Color{{style.RGB(40, 90, 170), style.RGB(220, 120, 160)}, {style.RGB(30, 140, 100), style.RGB(230, 200, 90)}, {style.RGB(120, 60, 160), style.RGB(240, 150, 80)}} {
-			a.art.art[sized(fmt.Sprintf("cover:%d", i), pluginTileSize*3)] = &artwork{bmp: ui.NewBitmap(coverImage(c[0], c[1]))}
-		}
-		a.community.paged.loaded = true
+		a.community.index = &plugin.Registry{Plugins: []plugin.RegistryEntry{
+			{ID: "music", Name: "网易云音乐", Version: "0.1.14", Category: plugin.Domestic, Description: "网易云音乐音源连接器"},
+			{ID: "youtube", Name: "YouTube Music", Version: "0.1.1", Category: plugin.Global, Description: "YouTube Music 音源连接器"},
+			{ID: "podcasts", Name: "小宇宙", Version: "0.1.1", Category: plugin.Podcast, Description: "小宇宙播客连接器"},
+		}}
 		a.route.Set(route{page: pagePlugins, src: "fake", id: communityTab})
 		tt := ui.NewTester(a.view, 1180, 780)
 		tt.SetDark(dark)

@@ -44,8 +44,9 @@ const (
 
 // Origin is where a plugin was installed from.
 type Origin struct {
-	Repo    string `json:"repo"` // owner/repo
-	Version string `json:"version"`
+	Repo     string `json:"repo,omitempty"` // owner/repo, for manual GitHub installs
+	Registry string `json:"registry,omitempty"`
+	Version  string `json:"version"`
 }
 
 // Release is what a repository offers to install.
@@ -65,6 +66,7 @@ type Pending struct {
 	Manifest Manifest
 	root     string // where it unpacked
 	tmp      string // the folder to remove with it
+	registry string // the verified registry it came from, if any
 }
 
 // ErrNoRepo says there's no such public repository.
@@ -624,21 +626,56 @@ func (p *Pending) Discard() { os.RemoveAll(p.tmp) }
 // too: the new one can't take its name, and what it signed in to. One from this
 // machine is from nowhere, as one dropped in is, and replaces only such.
 func (p *Pending) Install(dir string) error {
-	defer os.RemoveAll(p.tmp)
-	target := filepath.Join(dir, p.Manifest.ID)
-	if _, err := os.Stat(target); err == nil {
-		var was Origin
-		readJSON(filepath.Join(target, originFile), &was)
-		if was.Repo != p.Repo {
-			return fmt.Errorf("a plugin called %s is already installed", p.Manifest.ID)
-		}
+	return p.install(filepath.Join(dir, p.Manifest.ID))
+}
+
+// InstallRegistryUpdate replaces the installed connector in its own folder,
+// including one imported by hand whose folder was named differently from its ID.
+func (p *Pending) InstallRegistryUpdate(dir string, installed *Plugin) error {
+	if p.registry != OfficialRegistry || installed.manifest.ID != p.Manifest.ID || filepath.Dir(installed.dir) != filepath.Clean(dir) {
+		p.Discard()
+		return fmt.Errorf("can't replace %s with plugin %s", installed.dir, p.Manifest.ID)
 	}
-	if p.Repo != "" {
-		b, err := json.Marshal(Origin{Repo: p.Repo, Version: p.Version})
+	return p.install(installed.dir)
+}
+
+func (p *Pending) install(target string) error {
+	cleanup := true
+	defer func() {
+		if cleanup {
+			os.RemoveAll(p.tmp)
+		}
+	}()
+	if info, err := os.Lstat(target); err == nil {
+		if p.registry != "" {
+			var was Manifest
+			if info.IsDir() {
+				readJSON(filepath.Join(target, "plugin.json"), &was)
+			}
+			if was.ID != p.Manifest.ID || !IsNewer(p.Version, was.Version) {
+				return fmt.Errorf("can't update the plugin in %s to %s", target, p.Version)
+			}
+		} else {
+			var was Origin
+			readJSON(filepath.Join(target, originFile), &was)
+			if was.Registry != "" || was.Repo != p.Repo {
+				return fmt.Errorf("a plugin called %s is already installed", p.Manifest.ID)
+			}
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	// The marker comes from the installer, even if a local ZIP carries one.
+	marker := filepath.Join(p.root, originFile)
+	if err := os.RemoveAll(marker); err != nil {
+		return err
+	}
+	if p.Repo != "" || p.registry != "" {
+		b, err := json.Marshal(Origin{Repo: p.Repo, Registry: p.registry, Version: p.Version})
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(p.root, originFile), b, 0o644); err != nil {
+		if err := os.WriteFile(marker, b, 0o644); err != nil {
 			return err
 		}
 	}
@@ -652,7 +689,10 @@ func (p *Pending) Install(dir string) error {
 	}
 	if err := os.Rename(p.root, target); err != nil {
 		if hadOne {
-			os.Rename(old, target)
+			if restoreErr := os.Rename(old, target); restoreErr != nil {
+				cleanup = false
+				return errors.Join(err, fmt.Errorf("restoring the plugin from %s: %w", old, restoreErr))
+			}
 		}
 		return err
 	}
@@ -687,7 +727,7 @@ func (p *Plugin) Icon() string {
 func (p *Plugin) Origin() *Origin {
 	var o Origin
 	readJSON(filepath.Join(p.dir, originFile), &o)
-	if o.Repo == "" {
+	if o.Repo == "" && o.Registry == "" {
 		return nil
 	}
 	return &o

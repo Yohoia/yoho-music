@@ -40,10 +40,10 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	mygo.App.SetPath(mygo.PathUserData, dir)
-	// The Plugins page lists the community's plugins from GitHub: never, but in
+	// The Plugins page fetches the official registry: never, but in
 	// tests that say what with fakeCommunity, and without posting, which would
 	// come between what a test waits for.
-	fetchCommunity = func(string, int) (*plugin.CommunityPage, error) { select {} }
+	fetchCommunity = func() (*plugin.Registry, error) { select {} }
 	// Nor their owners' pictures, for the tiles of plugins from GitHub.
 	ownerAvatar = func(string) string { return "" }
 	result := make(chan int)

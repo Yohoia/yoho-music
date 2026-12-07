@@ -9,6 +9,7 @@ import (
 
 	"yoho-music/internal/lyrics"
 	"yoho-music/internal/music"
+	"yoho-music/internal/plugin"
 )
 
 // playingApp is an app playing a track with lyrics, at a position the test
@@ -98,6 +99,28 @@ func TestHomeFrameBudget(t *testing.T) {
 	tt.Advance(time.Second)
 	if tt.FrameRequested() {
 		t.Error("Home asks for frames while idle")
+	}
+}
+
+// The Community grid and detail dialog stop requesting frames once the index is shown and transitions settle.
+func TestCommunityFrameBudget(t *testing.T) {
+	a := newTestApp()
+	entry := plugin.RegistryEntry{ID: "radio", Name: "Radio", Category: plugin.Podcast, Version: "1.0.0"}
+	a.community.index = &plugin.Registry{Plugins: []plugin.RegistryEntry{entry}}
+	a.route.Set(route{page: pagePlugins, src: "fake", id: communityTab})
+	tt := ui.NewTester(a.view, 1200, 800)
+	settled(tt)
+	tt.Advance(time.Second)
+	if tt.FrameRequested() {
+		t.Error("the Community grid asks for frames while idle")
+	}
+	if err := tt.Click("View details for Radio"); err != nil {
+		t.Fatal(err)
+	}
+	settled(tt)
+	tt.Advance(time.Second)
+	if tt.FrameRequested() {
+		t.Error("the Community detail dialog asks for frames while idle")
 	}
 }
 

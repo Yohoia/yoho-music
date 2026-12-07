@@ -49,7 +49,7 @@ var skeletonScenes = []struct {
 	{"plugins-community", func(a *app) {
 		a.route.Set(route{page: pagePlugins, src: "fake", id: communityTab})
 		a.community.init()
-		a.community.paged.loading = true
+		a.community.loading = true
 		bump(a.community.rev)
 	}},
 	{"peek", func(a *app) {
