@@ -1,15 +1,14 @@
-// Command tray draws internal/app/tray/tray-template.png, the app's icon in
-// the macOS menu bar: the record and tonearm of the app's icon, black on
-// transparent for macOS to tint, the tonearm knocked out of the record
-// around it. It draws from signed distances, supersampled, at 2× of the
-// menu bar's 18 points.
+// Command tray generates Yoho Music's tray icons from resources/icon.png:
+// internal/app/tray/tray-template.png (36×36 black-on-transparent macOS menu
+// bar template icon) and internal/app/tray/tray.png (64×64 color notification
+// area icon for Windows and Linux).
 //
 // Run it from the repository root:
 //
 //	go run ./icon/tray
 //
-// With -preview dir, it also writes the icon over light and dark menu bars,
-// enlarged, to check by eye.
+// With -preview dir, it also writes the template icon over light and dark menu
+// bars, enlarged, to check by eye.
 package main
 
 import (
@@ -23,101 +22,120 @@ import (
 	"path/filepath"
 )
 
-type pt struct{ x, y float64 }
-
-func sub(a, b pt) pt              { return pt{a.x - b.x, a.y - b.y} }
-func dot(a, b pt) float64         { return a.x*b.x + a.y*b.y }
-func length(a pt) float64         { return math.Hypot(a.x, a.y) }
-func along(a, u pt, d float64) pt { return pt{a.x + u.x*d, a.y + u.y*d} }
-
-// The glyph, in points, before it is fit to the square.
-var (
-	// The record, its label's edge cut as a ring, and the spindle's hole.
-	center    = pt{7.6, 10.6}
-	radius    = 7.0
-	labelEdge = 2.35
-	labelCut  = 0.8
-	spindle   = 0.85
-
-	// The tonearm: the stylus rests on the grooves, at tip, and the arm
-	// rises steeply from it to the pivot, past the record's edge.
-	tip       = along(center, pt{math.Cos(0.5), -math.Sin(0.5)}, 4.15)
-	toPivot   = pt{math.Cos(1.15), -math.Sin(1.15)}
-	pivot     = along(tip, toPivot, 7.2)
-	pivotR    = 1.45
-	armWidth  = 1.05
-	headLen   = 2.0
-	headWidth = 1.9
-	headR     = 0.45
-	// Knocked out of the record around the tonearm.
-	gap = 0.75
-
-	// The glyph's longer side, centred in the 18-point square.
-	fit = 15.6
-)
-
-// segDist is the distance from p to the segment ab.
-func segDist(p, a, b pt) float64 {
-	pa, ba := sub(p, a), sub(b, a)
-	h := math.Max(0, math.Min(1, dot(pa, ba)/dot(ba, ba)))
-	return length(sub(pa, pt{ba.x * h, ba.y * h}))
+func loadNRGBA(name string) *image.NRGBA {
+	f, err := os.Open(name)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer f.Close()
+	src, err := png.Decode(f)
+	if err != nil {
+		log.Fatal(err)
+	}
+	b := src.Bounds()
+	dst := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	for y := 0; y < b.Dy(); y++ {
+		for x := 0; x < b.Dx(); x++ {
+			dst.Set(x, y, color.NRGBAModel.Convert(src.At(b.Min.X+x, b.Min.Y+y)))
+		}
+	}
+	return dst
 }
 
-// headDist is the signed distance from p to the headshell, a rounded box
-// from the tip back along the arm.
-func headDist(p pt) float64 {
-	v := pt{-toPivot.y, toPivot.x}
-	d := sub(p, tip)
-	q := pt{math.Abs(dot(d, toPivot)-headLen/2) - (headLen/2 - headR), math.Abs(dot(d, v)) - (headWidth/2 - headR)}
-	return length(pt{math.Max(q.x, 0), math.Max(q.y, 0)}) + math.Min(math.Max(q.x, q.y), 0) - headR
-}
+// extractMark recovers the Yoho Music "Y" glyph alpha mask from the warm cream
+// squircle icon (#F5E8DC background, #1C1B18 mark) and scales it into a px×px
+// pure-black template icon.
+func extractMark(src *image.NRGBA, px int) *image.NRGBA {
+	w, h := src.Bounds().Dx(), src.Bounds().Dy()
+	bgR, bgG, bgB := 245.0, 232.0, 220.0
+	fgR, fgG, fgB := 28.0, 27.0, 24.0
+	dR, dG, dB := fgR-bgR, fgG-bgG, fgB-bgB
+	denom := dR*dR + dG*dG + dB*dB
 
-func inside(p pt) bool {
-	d := length(sub(p, center))
-	record := d < radius && math.Abs(d-labelEdge) > labelCut/2 && d > spindle
-	head := along(tip, toPivot, headLen/2)
-	arm, shell, hub := segDist(p, pivot, head), headDist(p), length(sub(p, pivot))
-	knocked := arm < armWidth/2+gap || shell < gap || hub < pivotR+gap
-	return record && !knocked || arm < armWidth/2 || shell < 0 || hub < pivotR
-}
-
-// frame is the scale and offset from the square to the glyph, which fit
-// the glyph's bounds to the square.
-func frame() (scale float64, off pt) {
-	x0, y0, x1, y1 := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
-	for y := -5.0; y < 25; y += 0.02 {
-		for x := -5.0; x < 25; x += 0.02 {
-			if inside(pt{x, y}) {
-				x0, y0, x1, y1 = math.Min(x0, x), math.Min(y0, y), math.Max(x1, x), math.Max(y1, y)
+	alpha := make([]float64, w*h)
+	minX, minY, maxX, maxY := w, h, 0, 0
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			c := src.NRGBAAt(x, y)
+			if c.A < 250 {
+				continue
+			}
+			t := ((float64(c.R)-bgR)*dR + (float64(c.G)-bgG)*dG + (float64(c.B)-bgB)*dB) / denom
+			if t <= 0.02 {
+				continue
+			}
+			if t > 1 {
+				t = 1
+			}
+			alpha[y*w+x] = t
+			if t > 0.25 {
+				minX, minY = min(minX, x), min(minY, y)
+				maxX, maxY = max(maxX, x), max(maxY, y)
 			}
 		}
 	}
-	scale = fit / math.Max(x1-x0, y1-y0)
-	return scale, pt{(x0+x1)/2 - 9/scale, (y0+y1)/2 - 9/scale}
-}
 
-// render draws the icon px pixels square, each pixel's alpha the share of
-// 16×16 samples inside the glyph.
-func render(px int) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, px, px))
-	s := float64(px) / 18
-	k, off := frame()
-	const n = 16
+	// Fit the glyph height to 28/36 of the square, centered horizontally and vertically.
+	gw, gh := float64(maxX-minX+1), float64(maxY-minY+1)
+	cx, cy := float64(minX+maxX)/2, float64(minY+maxY)/2
+	fit := float64(px) * 28.0 / 36.0
+	scale := fit / max(gw, gh)
+
+	out := image.NewNRGBA(image.Rect(0, 0, px, px))
+	const samples = 8
 	for y := 0; y < px; y++ {
 		for x := 0; x < px; x++ {
-			hit := 0
-			for j := 0; j < n; j++ {
-				for i := 0; i < n; i++ {
-					p := pt{(float64(x)+(float64(i)+0.5)/n)/s/k + off.x, (float64(y)+(float64(j)+0.5)/n)/s/k + off.y}
-					if inside(p) {
-						hit++
+			sum := 0.0
+			for j := range samples {
+				for i := range samples {
+					sx := cx + ((float64(x)+(float64(i)+0.5)/samples)-float64(px)/2)/scale
+					sy := cy + ((float64(y)+(float64(j)+0.5)/samples)-float64(px)/2)/scale
+					ix, iy := int(math.Floor(sx)), int(math.Floor(sy))
+					if ix >= 0 && iy >= 0 && ix < w && iy < h {
+						sum += alpha[iy*w+ix]
 					}
 				}
 			}
-			img.SetNRGBA(x, y, color.NRGBA{0, 0, 0, uint8(math.Round(float64(hit) * 255 / (n * n)))})
+			a := uint8(math.Round(sum / float64(samples*samples) * 255))
+			if a > 0 {
+				out.SetNRGBA(x, y, color.NRGBA{0, 0, 0, a})
+			}
 		}
 	}
-	return img
+	return out
+}
+
+// downsampleArea averages src down to dstSize×dstSize with premultiplied alpha.
+func downsampleArea(src *image.NRGBA, dstSize int) *image.NRGBA {
+	w, h := src.Bounds().Dx(), src.Bounds().Dy()
+	fx, fy := w/dstSize, h/dstSize
+	dst := image.NewNRGBA(image.Rect(0, 0, dstSize, dstSize))
+	for y := range dstSize {
+		for x := range dstSize {
+			var rSum, gSum, bSum, aSum float64
+			for dy := range fy {
+				for dx := range fx {
+					c := src.NRGBAAt(x*fx+dx, y*fy+dy)
+					a := float64(c.A) / 255
+					rSum += float64(c.R) * a
+					gSum += float64(c.G) * a
+					bSum += float64(c.B) * a
+					aSum += a
+				}
+			}
+			aAvg := aSum / float64(fx*fy)
+			if aAvg <= 1e-6 {
+				continue
+			}
+			dst.SetNRGBA(x, y, color.NRGBA{
+				R: uint8(math.Round(rSum / aSum)),
+				G: uint8(math.Round(gSum / aSum)),
+				B: uint8(math.Round(bSum / aSum)),
+				A: uint8(math.Round(aAvg * 255)),
+			})
+		}
+	}
+	return dst
 }
 
 // preview puts the icon on a light menu bar and a dark one, tinted as
@@ -163,14 +181,20 @@ func save(name string, img image.Image) {
 }
 
 func main() {
-	out := flag.String("o", "internal/app/tray/tray-template.png", "where to write the icon")
+	src := flag.String("src", "resources/icon.png", "source 1024×1024 app icon")
+	out := flag.String("o", "internal/app/tray/tray-template.png", "where to write the template icon")
+	colorOut := flag.String("color", "internal/app/tray/tray.png", "where to write the 64×64 color tray icon")
 	dir := flag.String("preview", "", "a directory for previews")
 	flag.Parse()
-	icon := render(36)
-	save(*out, icon)
+
+	appIcon := loadNRGBA(*src)
+	tmpl := extractMark(appIcon, 36)
+	save(*out, tmpl)
+	if *colorOut != "" {
+		save(*colorOut, downsampleArea(appIcon, 64))
+	}
 	if *dir != "" {
-		save(filepath.Join(*dir, "preview-2x.png"), preview(icon, 8))
-		save(filepath.Join(*dir, "preview-1x.png"), preview(render(18), 12))
-		save(filepath.Join(*dir, "preview-large.png"), preview(render(360), 1))
+		save(filepath.Join(*dir, "preview-2x.png"), preview(tmpl, 8))
+		save(filepath.Join(*dir, "preview-1x.png"), preview(extractMark(appIcon, 18), 12))
 	}
 }
