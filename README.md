@@ -2,8 +2,6 @@
 
 A native desktop music player written in Go with [MyGo](https://github.com/egoist/mygo), no WebView. It plays your local files out of the box, and everything else comes from plugins.
 
-Yoho Music is a fork of [MyGo Music](https://github.com/egoist/mygo-music) by [EGOIST](https://github.com/egoist), rebuilt locally on the same MyGo framework. It keeps the original AGPL-3.0 license and copyright notices: see [LICENSE](LICENSE).
-
 ## Features
 
 - Local files (MP3, FLAC, Ogg Vorbis, WAV, and ALAC, FLAC or AAC in .m4a and .aac) with tags, covers and `.lrc` lyrics
@@ -25,18 +23,18 @@ go vet ./...
 go test ./internal/...
 ```
 
-The app's macOS signing identity and its update signing key belong to the fork's owner: see [mygo.config.ts](mygo.config.ts). The name, bundle identifier, URL schemes and data directories are Yoho Music's.
+The app's macOS signing identity and its update signing key belong to the app's owner: see [mygo.config.ts](mygo.config.ts). The name, bundle identifier, URL schemes and data directories are Yoho Music's.
 
 ## Podcast captions
 
-Episodes are written down on the device as they play, with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) and Qwen3-ASR, which the app downloads when the listener asks for them. The sherpa-onnx libraries come from Yoho Music's own `sherpa-onnx-<version>` prerelease, which only changes with that version: it mirrors the binaries upstream MyGo Music publishes for that version, unchanged.
+Episodes are written down on the device as they play, with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) and Qwen3-ASR, which the app downloads when the listener asks for them. The sherpa-onnx libraries come from Yoho Music's own `sherpa-onnx-<version>` prerelease, which only changes with that version.
 
 ```bash
 go run ./scripts/sherpa -sign "Developer ID Application: …"
 gh release create sherpa-onnx-2.0.1 --repo Yohoia/yoho-music --prerelease --latest=false build/sherpa/*
 ```
 
-A fork that ships its own libraries packs and signs them the same way, points `internal/speech/natives.go` at its own release, and signs them with the certificate its app's hardened runtime trusts.
+An app that ships its own libraries packs and signs them the same way, points `internal/speech/natives.go` at its own release, and signs them with the certificate its app's hardened runtime trusts.
 
 ## Plugins
 
@@ -217,10 +215,9 @@ Everything else takes a permission in `plugin.json`:
 
 ## Credits
 
-- [MyGo Music](https://github.com/egoist/mygo-music) by [EGOIST](https://github.com/egoist): the app Yoho Music is based on
 - [MyGo](https://github.com/egoist/mygo): the native Go UI and app framework
 - [folia-major](https://github.com/chthollyphile/folia-major): the lyric stage animations
 
 ## License
 
-AGPL-3.0, as the upstream project it is based on. See [LICENSE](LICENSE), which keeps the original copyright notices.
+AGPL-3.0. See [LICENSE](LICENSE) for the full text.
