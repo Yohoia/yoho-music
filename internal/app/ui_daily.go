@@ -594,7 +594,7 @@ func drawRecord(p *ui.Painter, r ui.Rect, bmp *ui.Bitmap, angle float32) {
 	// The label, turning: clipped still, its cover turning inside.
 	lr := d * 0.18
 	label := ui.Rect{X: cx - lr, Y: cy - lr, W: 2 * lr, H: 2 * lr}
-	p.Fill(label, style.Hex("#d8262d"), lr)
+	p.Fill(label, style.Hex("#27272a"), lr)
 	if bmp != nil {
 		p.Clip(label, lr, func() {
 			p.Transform(ui.Rotation(angle).Around(cx, cy), func() { p.Image(bmp, label, ui.Cover) })

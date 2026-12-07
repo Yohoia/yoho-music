@@ -290,38 +290,6 @@ func (a *app) peekError(msg string, retry func()) {
 	})
 }
 
-func (a *app) peekSkeleton(sh shimmer, isArtist bool) {
-	radius := float32(14)
-	if isArtist {
-		radius = 40
-	}
-	ui.Column().Key("peek-skeleton").Style(s.Grow(1), s.Padding(6, 20, 20, 20), s.Gap(6)).Children(func() {
-		ui.Row().Style(s.Align(s.Center), s.Gap(16), s.Padding(0, 0, 14, 0)).Children(func() {
-			sh.bone(radius).Style(s.Width(80), s.Height(80))
-			ui.Column().Style(s.Grow(1), s.Gap(8)).Children(func() {
-				sh.bone(6).Style(s.Width(148), s.Height(20))
-				sh.bone(5).Style(s.Width(112), s.Height(12))
-				ui.Row().Style(s.Gap(8), s.Padding(4, 0, 0, 0)).Children(func() {
-					sh.bone(15).Style(s.Width(76), s.Height(30))
-					sh.bone(15).Style(s.Width(68), s.Height(30))
-				})
-			})
-		})
-		dashedDivider(a.pal.line)
-		for i := range 6 {
-			ui.Row().Key(i).Style(s.Height(50), s.Align(s.Center), s.Gap(10), s.NoShrink(true)).Children(func() {
-				sh.bone(4).Style(s.Width(18), s.Height(12))
-				sh.bone(7).Style(s.Width(36), s.Height(36))
-				ui.Column().Style(s.Grow(1), s.Gap(5)).Children(func() {
-					sh.text(13, 1.3).Style(s.Width(s.Percent(boneWidth(i) * 0.85)))
-					sh.text(11, 1.3).Style(s.Width(s.Percent(boneWidth(i+4) * 0.55)))
-				})
-				sh.bone(4).Style(s.Width(32), s.Height(11))
-			})
-		}
-	})
-}
-
 func (a *app) peekActionCapsules(tracks []music.Track, extra func()) {
 	p := a.pal
 	ui.Row().Style(s.Wrap(true), s.Align(s.Center), s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -374,6 +375,9 @@ func (a *app) removePlugin(lib *library) {
 			log.Printf("removing plugin %s: %v", lib.id, err)
 		}
 	}()
+	if a.pluginDetail.open != nil && a.pluginDetail.libID == lib.id {
+		a.closePluginDetail()
+	}
 	bump(a.installer.rev)
 	bump(a.settingsRev)
 }
@@ -559,10 +563,21 @@ func more(had, wants []string) bool {
 	return false
 }
 
-// installMenu is the + by the Plugins page's heading: the ways to install one.
+// installMenu is the primary capsule button in the Plugins toolbar: the ways to install one.
 func (a *app) installMenu(p palette) {
 	in := &a.installer
-	add := iconButton(iconPlus, 16, p.muted, T("Install a Plugin")).Key("install-menu")
+	add := ui.ButtonBase().Key("install-menu").Style(
+		s.Height(32), s.Padding(0, 14), s.Radius(16), s.Gap(6),
+		s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+		s.Background(p.button), s.TextColor(p.onButton),
+		s.Hover(s.Background(pillButtonHover)),
+		s.Pressed(s.Scale(0.96)),
+		pillBtnTransition,
+	).FocusRing(false).Label(T("Install a Plugin")).Tooltip(T("Install a Plugin"))
+	add.Children(func() {
+		ui.Icon(iconPlus).Style(s.Width(13), s.Height(13))
+		ui.Text(T("Install")).Style(s.FontSize(12), s.FontWeight(600), s.SingleLine(true))
+	})
 	add.Menu(func(m *ui.Menu) {
 		m.Item(T("From GitHub…")).Disabled(in.busy).OnClick(func() {
 			a.askForRepo()
@@ -599,11 +614,11 @@ func (a *app) installDialog(p palette) {
 	})
 
 	ui.DialogBase(in.open, func(backdrop, panel ui.Element) {
-		backdrop.Style(s.Background(s.RGBA(0, 0, 0, 0.35)))
+		backdrop.Style(s.Background(dialogBackdropTint)).Material(glass.Blur{Radius: 8})
 		panel.Style(
 			s.Width(380), s.Padding(24), s.Radius(18), s.Gap(10),
-			s.Background(p.bg), s.BorderWidth(1), s.BorderColor(p.hairline),
-			s.Shadow(s.BoxShadow{Y: 24, Blur: 60, Spread: -12, Color: s.RGBA(0, 0, 0, 0.4)}),
+			s.Background(p.bg), s.BorderWidth(1), s.BorderColor(p.line),
+			s.Shadow(s.BoxShadow{Y: 24, Blur: 60, Spread: -12, Color: dialogLightShadow}),
 			s.Enter(s.Scale(0.94), s.Opacity(0)),
 			s.Exit(s.Scale(0.96), s.Opacity(0)),
 			ui.Animate(&ui.Transition{Animation: ui.Snappy, Pose: true, Opacity: true}),
@@ -611,13 +626,13 @@ func (a *app) installDialog(p palette) {
 
 		buttons := func(action func() string, disabled func() bool, label func() string, do func()) {
 			ui.Row().Style(s.Gap(10), s.Justify(s.End), s.Margin(8, 0, 0, 0)).Children(func() {
-				pillButton(nil, T("Cancel"), p.hover.Over(p.bg), p.text).Key("cancel").OnClick(func() {
+				pillButton(nil, T("Cancel"), p.subtle, p.text).Key("cancel").OnClick(func() {
 					in.open.Set(false)
 				})
 				if action == nil {
 					return
 				}
-				ok := pillButtonDyn(nil, action, p.accent, p.onAccent).Key("confirm").Label(label).
+				ok := pillButtonDyn(nil, action, p.button, p.onButton).Key("confirm").Label(label).
 					Disabled(disabled).
 					Style(s.Opacity(func() float32 {
 						if disabled() {
@@ -634,7 +649,7 @@ func (a *app) installDialog(p palette) {
 		}
 		problem := func() {
 			ui.Show(func() bool { in.rev.Get(); return in.err != "" }, func() {
-				ui.Text(func() string { in.rev.Get(); return in.err }).Style(s.FontSize(12.5), s.TextColor(p.accent), s.LineHeight(1.4))
+				ui.Text(func() string { in.rev.Get(); return in.err }).Style(s.FontSize(12.5), s.TextColor(marketSoftRed), s.LineHeight(1.4))
 			})
 		}
 
@@ -768,12 +783,34 @@ func (a *app) pluginUpdateButton(lib *library) {
 			in.rev.Get()
 			return in.updating[lib.id]
 		}
-		ui.Button(func() string {
+		btn := ui.ButtonBase().Key("update").Style(
+			s.Height(28), s.Padding(0, 12), s.Radius(14),
+			s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+			s.Background(a.pal.button), s.TextColor(a.pal.onButton),
+			s.Hover(s.Background(pillButtonHover)),
+			s.Pressed(s.Scale(0.96)),
+			s.Opacity(func() float32 {
+				if updating() {
+					return 0.55
+				}
+				return 1
+			}),
+			pillBtnTransition,
+		).FocusRing(false).Disabled(updating).Label(func() string {
 			if updating() {
 				return T("Updating…")
 			}
 			return Tf("Update to %s", versionMemo.Get())
-		}).Key("update").Disabled(updating).OnClick(func() {
+		})
+		btn.Children(func() {
+			ui.Text(func() string {
+				if updating() {
+					return T("Updating…")
+				}
+				return Tf("Update to %s", versionMemo.Get())
+			}).Style(s.FontSize(11.5), s.FontWeight(600), s.SingleLine(true))
+		})
+		btn.OnClick(func() {
 			a.updatePlugin(lib)
 		})
 	})
@@ -797,7 +834,7 @@ func (a *app) pluginUpdateError(lib *library, p palette) {
 	})
 	ui.DynamicOn(st.Get, func(m msgState) {
 		if m.err != "" {
-			ui.Text(m.err).Style(s.FontSize(12), s.TextColor(p.accent), s.LineHeight(1.4))
+			ui.Text(m.err).Style(s.FontSize(12), s.TextColor(marketSoftRed), s.LineHeight(1.4))
 			return
 		}
 		switch m.checked {
@@ -806,7 +843,7 @@ func (a *app) pluginUpdateError(lib *library, p palette) {
 		case upToDate:
 			ui.Text(T("Up to date")).Style(s.FontSize(12), s.TextColor(p.muted))
 		case checkFailed:
-			ui.Text(T("Couldn't check for updates")).Style(s.FontSize(12), s.TextColor(p.accent))
+			ui.Text(T("Couldn't check for updates")).Style(s.FontSize(12), s.TextColor(marketSoftRed))
 		}
 	})
 }

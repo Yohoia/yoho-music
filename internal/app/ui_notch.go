@@ -500,7 +500,7 @@ func (n *notch) levels(tr *music.Track, w, h float32, count int) {
 		box.Repaint()
 	})
 	box.Draw(func(p *ui.Painter, r ui.Rect) {
-		color := style.RGB(255, 255, 255)
+		color := playbarWarmYellow
 		if art := a.art.get(sized(tr.Album.ImageURL, 96), false); art != nil && !art.failed {
 			color = art.tint.Mix(white, 0.35)
 		}
@@ -558,7 +558,7 @@ func (n *notch) expanded(tr *music.Track, openAnim *ui.Animated, wFn func() floa
 		})
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			ui.Text(func() string { return clock(a.ps.pos.Get()) }).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)), style.Width(30))
-			a.scrubber(&n.scrub, white.Alpha(0.18), white.Alpha(0.9), 14, nil).Key("notch-scrub").Style(style.Grow(1))
+			a.scrubber(&n.scrub, white.Alpha(0.18), playbarWarmYellow, 14, nil).Key("notch-scrub").Style(style.Grow(1))
 			ui.Text(func() string { return "-" + clock(a.ps.dur.Get()-a.ps.pos.Get()) }).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)), style.Width(34), style.TextAlign(style.End))
 		})
 		ui.Box().Style(style.Margin(-6, 0, 0, 0)).Children(func() {

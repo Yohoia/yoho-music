@@ -47,7 +47,7 @@ func (a *app) openSettings() {
 		// The app's menu has nothing for this window: on Linux and
 		// Windows it stays out of sight until Alt shows it.
 		AutoHideMenuBar: true,
-		BackgroundColor: "light-dark(#f5f5f7, #1c1c20)",
+		BackgroundColor: "light-dark(#ffffff, #151517)",
 		Content:         ui.View(a.settingsView),
 	})
 	a.settingsWin.OnClosed(func() {
@@ -222,8 +222,29 @@ func (a *app) settingsView() {
 					a.settingsNavItem(p, s, selected)
 				}
 			})
+			ui.Spacer()
+			dashedDivider(p.line).Style(style.Margin(6, 4))
+			ui.Row().Style(style.Align(style.Center), style.Gap(10), style.Padding(6, 6, 2, 6)).Children(func() {
+				if bmp := yohoAvatar(); bmp != nil {
+					ui.Image(bmp).Fit(ui.Cover).Style(style.Width(28), style.Height(28), style.Radius(7), style.NoShrink(true))
+				} else {
+					ui.Box().Style(
+						style.Width(28), style.Height(28), style.Radius(7),
+						style.Background(p.bg), style.BorderWidth(1), style.BorderColor(p.line),
+						style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+					).Children(func() {
+						ui.Icon(iconNote).Style(style.Width(14), style.Height(14), style.TextColor(p.text))
+					})
+				}
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+					ui.Text(mygo.App.Name()).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true))
+					if v := mygo.App.Version(); v != "" {
+						ui.Text("v" + v).Style(style.Font("SF Mono"), style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.muted), style.SingleLine(true))
+					}
+				})
+			})
 		})
-		ui.Box().Style(style.Width(1), style.NoShrink(true), style.Background(p.hairline))
+		ui.Box().Style(style.Width(1), style.NoShrink(true), style.Background(p.line))
 
 		// The page's title is in the header, the strip the window buttons leave. What
 		// scrolls goes under a hard edge there, showing only once there's something under it.
@@ -278,6 +299,9 @@ func (a *app) settingsView() {
 					found := false
 					for _, sec := range sections {
 						if a.settingsFinds(sec, k.query) {
+							if found {
+								dashedDivider(p.line).Style(style.Margin(8, 0, 4, 0))
+							}
 							found = true
 							a.settingsGroup(p, sec, sec.title, k.query)
 						}
@@ -288,11 +312,18 @@ func (a *app) settingsView() {
 				})
 			})
 
-			edge := ui.Box().Key("top-edge").Style(
-				style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(topBar()),
+			ui.Box().Key("top-edge").Style(
+				style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(topBar()+12),
 				ui.LiveOpacity(edgeShown(func() bool { return underTop.Get() || headerHovered.Get() })),
-			).DragWindow().Material(glass.ScrollEdge{Hard: true, Background: p.bg})
-			_ = edge
+			).PassThrough(true).Children(func() {
+				ui.Box().Style(
+					style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
+				).PassThrough(true).Material(glass.Blur{Radius: 16, Mask: headerBlurMask})
+				ui.Box().Style(
+					style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
+					ui.GradientFill(headerFadeGradient),
+				).PassThrough(true)
+			})
 
 			// The + keeps clear of the window buttons where they sit at the
 			// right (Linux, Windows).
@@ -317,7 +348,7 @@ func (a *app) settingsView() {
 						}
 					}
 					return sections[0].title
-				}).Style(style.FontSize(15), style.FontWeight(700), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+				}).Style(style.FontSize(16), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			})
 		})
 	})
@@ -326,23 +357,22 @@ func (a *app) settingsView() {
 // settingsSidebarWidth is the width of the list of the settings' pages.
 const settingsSidebarWidth = 200
 
-// settingsSearch is the field that finds settings across all the pages.
+// settingsSearch is the capsule search field that finds settings across all pages.
 func (a *app) settingsSearch(p palette) {
 	focused := ui.NewSignal(false)
 	field := ui.Row().Style(
-		style.Height(30), style.Radius(8), style.Align(style.Stretch), style.Margin(0, 0, 10, 0),
+		style.Height(32), style.Radius(16), style.Align(style.Stretch), style.Margin(0, 0, 12, 0),
 		style.BorderWidth(1),
 		style.Dynamic(func() style.Attr {
 			if focused.Get() {
 				return style.Of(
 					style.Background(p.bg),
-					style.Shadow(style.BoxShadow{Spread: 3, Color: p.accent.Alpha(0.25)}),
 					style.BorderColor(p.accent),
 				)
 			}
 			return style.Of(
-				style.Background(p.hover),
-				style.BorderColor(p.hairline),
+				style.Background(p.bg),
+				style.BorderColor(p.line),
 			)
 		}),
 	)
@@ -353,22 +383,22 @@ func (a *app) settingsSearch(p palette) {
 			Placeholder(func() string { a.settingsRev.Get(); return T("Search") }).
 			Key("search").
 			Ref(&a.settingsSearchBox).
-			Style(style.Grow(1), style.MinWidth(0), style.PaddingStart(29), style.PaddingEnd(9), style.FontSize(13)).
+			Style(style.Grow(1), style.MinWidth(0), style.PaddingStart(30), style.PaddingEnd(12), style.FontSize(12.5)).
 			Label(func() string { a.settingsRev.Get(); return T("Search Settings") }).
 			OnFocus(func(f bool) { focused.Set(f) })
-		ui.Icon(iconSearch).Style(style.Width(13), style.Height(13), style.TextColor(p.muted), style.Position(style.Absolute), style.Left(9), style.Top(7.5)).IgnoreInput(true)
+		ui.Icon(iconSearch).Style(style.Width(13), style.Height(13), style.TextColor(p.muted), style.Position(style.Absolute), style.Left(11), style.Top(9.5)).IgnoreInput(true)
 	})
 }
 
 // settingsNavItem opens a page of the settings, leaving a search.
 func (a *app) settingsNavItem(p palette, sec settingsSection, selected *ui.Memo[bool]) {
 	b := ui.ButtonBase().Key(sec.id).Style(
-		style.Height(32), style.Padding(0, 9, 0, 9), style.Gap(9), style.Radius(8), style.Align(style.Center), style.Justify(style.Start),
+		style.Height(34), style.Padding(0, 12, 0, 12), style.Gap(9), style.Radius(17), style.Align(style.Center), style.Justify(style.Start),
 		style.Dynamic(func() style.Attr {
 			if selected.Get() {
 				return style.Of(
-					style.Background(p.press),
-					style.Hover(style.Background(p.press)),
+					style.Background(p.button),
+					style.Hover(style.Background(pillButtonHover)),
 				)
 			}
 			return style.Of(
@@ -376,15 +406,25 @@ func (a *app) settingsNavItem(p palette, sec settingsSection, selected *ui.Memo[
 				style.Hover(style.Background(p.hover)),
 			)
 		}),
+		style.Pressed(style.Scale(0.98)),
+		headerBtnTransition,
 	).FocusRing(false).Label(sec.title)
 	b.Children(func() {
 		ui.Icon(sec.icon).Style(style.Width(15), style.Height(15), style.TextColor(func() style.Color {
 			if selected.Get() {
-				return p.accent
+				return p.onButton
 			}
 			return p.muted
 		}))
-		ui.Text(sec.title).Style(style.FontSize(13), style.FontWeight(500), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+		ui.Text(sec.title).Style(
+			style.FontSize(13), style.FontWeight(500), style.SingleLine(true), style.Shrink(1), style.MinWidth(0),
+			style.TextColor(func() style.Color {
+				if selected.Get() {
+					return p.onButton
+				}
+				return p.text
+			}),
+		)
 	})
 	b.OnClick(func() {
 		a.settingsPage.Set(sec.id)
@@ -407,14 +447,16 @@ func (a *app) settingsFinds(sec settingsSection, query string) bool {
 	return found
 }
 
-// settingsGroup draws a section's rows, those a search finds if there is one,
-// under its title if it has one.
+// settingsGroup draws a section's rows on the clean paper surface, separated by
+// crisp hairlines and framed by dashed dividers, matching the main paper aesthetic.
 func (a *app) settingsGroup(p palette, sec settingsSection, title, query string) {
 	if title != "" {
-		ui.Text(title).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.muted), style.Margin(14, 4, 4, 4))
+		ui.Text(title).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.muted), style.Margin(10, 16, 4, 16))
+	} else {
+		dashedDivider(p.line).Style(style.Margin(0, 0, 6, 0))
 	}
 	all := query == "" || settingsMatch(query, sec.title)
-	ui.Column().Key(sec.id).Style(style.Radius(12), style.Background(p.bg), style.BorderWidth(1), style.BorderColor(p.hairline)).Dividers(style.Rule{Width: 1, Color: p.hairline}).Children(func() {
+	ui.Column().Key(sec.id).Style(style.Background(p.bg)).Dividers(style.Rule{Width: 1, Color: p.line}).Children(func() {
 		sec.build(func(label, desc string, control func()) {
 			if all || settingsMatch(query, label, desc) {
 				settingsRowView(p, label, desc, control)
@@ -430,15 +472,46 @@ func (a *app) settingsGroup(p palette, sec settingsSection, title, query string)
 // settingsRowView is a row of the settings: what it is, said under it, and its
 // control at the end.
 func settingsRowView(p palette, label, desc string, control func()) {
-	ui.Row().Style(style.Padding(12, 16), style.Gap(16), style.Align(style.Center), style.MinHeight(48)).Children(func() {
+	ui.Row().Style(style.Padding(14, 16), style.Gap(16), style.Align(style.Center), style.MinHeight(52)).Children(func() {
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
-			ui.Text(label).Style(style.FontSize(13.5), style.FontWeight(500))
+			ui.Text(label).Style(style.FontSize(14), style.FontWeight(500), style.TextColor(p.text))
 			if desc != "" {
-				ui.Text(desc).Style(style.FontSize(12), style.TextColor(p.muted), style.LineHeight(1.4))
+				ui.Text(desc).Style(style.FontSize(12), style.TextColor(p.muted), style.LineHeight(1.45))
 			}
 		})
 		control()
 	})
+}
+
+// settingsCapsuleButton builds an achromatic capsule button for the Settings window.
+func settingsCapsuleButton(p palette, key, label string, primary bool, disabled func() bool, onClick func()) {
+	bg, hoverBg, fg := p.sidebar, p.hover, p.text
+	borderW := float32(1)
+	if primary {
+		bg, hoverBg, fg = p.button, pillButtonHover, p.onButton
+		borderW = 0
+	}
+	b := ui.ButtonBase().Key(key).Style(
+		style.Height(32), style.Padding(0, 16), style.Radius(16), style.NoShrink(true),
+		style.Align(style.Center), style.Justify(style.Center),
+		style.Background(bg), style.TextColor(fg),
+		style.BorderWidth(borderW), style.BorderColor(p.line),
+		style.Hover(style.Background(hoverBg)),
+		style.Pressed(style.Scale(0.96)),
+		pillBtnTransition,
+	).FocusRing(false).Label(label)
+	if disabled != nil {
+		b.Disabled(disabled).Style(style.Opacity(func() float32 {
+			if disabled() {
+				return 0.45
+			}
+			return 1
+		}))
+	}
+	b.Children(func() {
+		ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true))
+	})
+	b.OnClick(onClick)
 }
 
 // settingsSections are the pages of the settings, those that apply here.
@@ -499,9 +572,9 @@ func (a *app) settingsSections(p palette) []settingsSection {
 		row(T("Now Playing Style"), T("Show the song playing as its cover, or as a record or a cassette turning as it plays"), func() {
 			labels := make([]string, len(playerStyles))
 			for i, ps := range playerStyles {
-				labels[i] = ps.label
+				labels[i] = T(ps.label)
 			}
-			choice("player-style", T("Now Playing Style"), labels, func() int {
+			idxOf := func() int {
 				a.settingsRev.Get()
 				for i, ps := range playerStyles {
 					if ps.id == s.PlayerStyle {
@@ -509,7 +582,10 @@ func (a *app) settingsSections(p palette) []settingsSection {
 					}
 				}
 				return 0
-			}, func(i int) {
+			}
+			sel := ui.NewSignal(ui.Untrack(idxOf))
+			ui.Watch(idxOf, func(i, _ int) { sel.Set(i) })
+			segmented(sel, func(i int) {
 				s.PlayerStyle = playerStyles[i].id
 				a.changed()
 				switch s.PlayerStyle {
@@ -518,7 +594,7 @@ func (a *app) settingsSections(p palette) []settingsSection {
 				case "cassette":
 					go cassetteBitmaps()
 				}
-			})
+			}, labels...)
 		})
 		// Only on macOS: elsewhere the icon is always in the notification
 		// area.
@@ -573,9 +649,9 @@ func (a *app) settingsSections(p palette) []settingsSection {
 		row(T("Quality"), T("What's asked of plugins that have a choice, from the next song on"), func() {
 			labels := make([]string, len(qualityLevels))
 			for i, q := range qualityLevels {
-				labels[i] = q.label
+				labels[i] = T(q.label)
 			}
-			choice("quality", T("Quality"), labels, func() int {
+			idxOf := func() int {
 				a.settingsRev.Get()
 				for i, q := range qualityLevels {
 					if q.level == s.Quality {
@@ -583,10 +659,13 @@ func (a *app) settingsSections(p palette) []settingsSection {
 					}
 				}
 				return 1
-			}, func(i int) {
+			}
+			sel := ui.NewSignal(ui.Untrack(idxOf))
+			ui.Watch(idxOf, func(i, _ int) { sel.Set(i) })
+			segmented(sel, func(i int) {
 				s.Quality = qualityLevels[i].level
 				a.changed()
-			})
+			}, labels...)
 		})
 		if a.anyCan("comments") {
 			row(T("Top Comments in Quiet Parts"), T("In intros, breaks and outros, a song's top comments show in place of the lyrics"), func() {
@@ -629,7 +708,7 @@ func (a *app) settingsSections(p palette) []settingsSection {
 			})
 		})
 		row(T("Clear the Cache"), T("Delete all the songs kept here"), func() {
-			ui.Button(T("Clear")).Key("clear-cache").Disabled(func() bool { return a.cacheUsed.Get() <= 0 }).OnClick(func() {
+			settingsCapsuleButton(p, "clear-cache", T("Clear"), false, func() bool { return a.cacheUsed.Get() <= 0 }, func() {
 				a.clearCache()
 			})
 		})
@@ -679,12 +758,38 @@ func (a *app) settingsSections(p palette) []settingsSection {
 					func(v bool) { setUpdateDownloads(v); bump(a.updaterRev) })
 			})
 			row(Tf("Current Version %s", mygo.App.Version()), "", func() {
-				ui.Button(T("Check for Updates")).Key("check-updates").OnClick(func() {
+				settingsCapsuleButton(p, "check-updates", T("Check for Updates"), true, nil, func() {
 					checkForUpdates()
 				})
 			})
 		})
 	}
+
+	add("about", T("About"), iconNote, func(row settingsRow, block settingsBlock) {
+		block(mygo.App.Name()+" "+mygo.App.Version(), func() {
+			ui.Row().Style(style.Padding(16, 16), style.Gap(14), style.Align(style.Center)).Children(func() {
+				if bmp := yohoAvatar(); bmp != nil {
+					ui.Image(bmp).Fit(ui.Cover).Style(style.Width(40), style.Height(40), style.Radius(10), style.NoShrink(true))
+				} else {
+					ui.Box().Style(
+						style.Width(40), style.Height(40), style.Radius(10),
+						style.Background(p.sidebar), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+					).Children(func() {
+						ui.Icon(iconNote).Style(style.Width(20), style.Height(20), style.TextColor(p.text))
+					})
+				}
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+					ui.Text(mygo.App.Name()).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(p.text))
+					ui.Text(Tf("Current Version %s", mygo.App.Version())).Style(style.Font("SF Mono"), style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.muted))
+				})
+			})
+		})
+		row(T("Plugins"), T("Browse plugins or connect more music sources."), func() {
+			settingsCapsuleButton(p, "open-plugins", T("Open Plugins"), true, nil, func() {
+				a.openPlugins()
+			})
+		})
+	})
 	return sections
 }
 

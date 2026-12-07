@@ -194,9 +194,11 @@ type app struct {
 
 	wasBehind bool // the window wasn't at the front as last built
 
-	captions  captionState    // the episode playing's captions, and the model they take
-	installer pluginInstaller // installing and updating plugins
-	community communityState  // the plugins others made, for the Plugins page
+	captions     captionState      // the episode playing's captions, and the model they take
+	installer    pluginInstaller   // installing and updating plugins
+	community    communityState    // the plugins others made, for the Plugins page
+	pluginQuery  *ui.Signal[string] // local filter query on the Installed plugins tab
+	pluginDetail pluginDetailState // 2-column detail & configuration dialog for a plugin
 	// links are the app's links opened before its window was made, macOS
 	// handing over the one it was started with first.
 	links []string

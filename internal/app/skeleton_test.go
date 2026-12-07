@@ -46,6 +46,17 @@ var skeletonScenes = []struct {
 	}},
 	{"lyrics", func(a *app) { a.nowPlaying.Set(true); a.npPane.Set(paneLyrics) }},
 	{"stage", func(a *app) { a.nowPlaying.Set(true); a.npPane.Set(paneStage) }},
+	{"plugins-community", func(a *app) {
+		a.route.Set(route{page: pagePlugins, src: "fake", id: communityTab})
+		a.community.init()
+		a.community.paged.loading = true
+		bump(a.community.rev)
+	}},
+	{"peek", func(a *app) {
+		a.homeLoading = false
+		a.peek.Set(peekState{open: true, current: peekTarget{sourceID: "fake", kind: "artist", id: "12", title: "DOUDOU"}})
+		a.artists["12"] = &artistData{loading: true}
+	}},
 }
 
 func skeletonApp(set func(a *app)) *app {

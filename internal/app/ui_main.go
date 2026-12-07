@@ -174,6 +174,7 @@ func (a *app) view() {
 	})
 	a.spotlightDialog()
 	a.signInDialog(a.pal)
+	a.pluginDetailDialog(a.pal)
 	a.installDialog(a.pal)
 	a.playlistNameDialog()
 	a.deletePlaylistDialog()
@@ -902,6 +903,7 @@ func (a *app) remedy() {
 		case lib.needsSetup:
 			ui.PrimaryButton(T("Open Plugins")).Key("setup").OnClick(func() {
 				a.openPlugins()
+				a.openPluginDetail(lib)
 			})
 		}
 	})

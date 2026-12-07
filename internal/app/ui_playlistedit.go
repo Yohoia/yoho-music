@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -445,11 +446,11 @@ func (a *app) playlistNameDialog() {
 	p := a.pal
 	d := &a.naming
 	ui.DialogBase(d.open, func(backdrop, panel ui.Element) {
-		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
+		backdrop.Style(style.Background(dialogBackdropTint)).Material(glass.Blur{Radius: 8})
 		panel.Key("playlist-name").Style(
 			style.Width(360), style.Padding(24), style.Radius(18), style.Gap(16),
-			style.Background(p.bg), style.BorderWidth(1), style.BorderColor(p.hairline),
-			style.Shadow(style.BoxShadow{X: 0, Y: 24, Blur: 60, Spread: -12, Color: style.RGBA(0, 0, 0, 0.4)}),
+			style.Background(p.bg), style.BorderWidth(1), style.BorderColor(p.line),
+			style.Shadow(style.BoxShadow{X: 0, Y: 24, Blur: 60, Spread: -12, Color: dialogLightShadow}),
 			dialogAnim,
 			style.Enter(style.Opacity(0), style.Scale(0.94)),
 			style.Exit(style.Opacity(0), style.Scale(0.96)),
@@ -478,7 +479,7 @@ func (a *app) playlistNameDialog() {
 					return T("Save")
 				}
 				return T("Create")
-			}, p.accent, p.onAccent).Key("submit").Disabled(blank).Style(
+			}, p.button, p.onButton).Key("submit").Disabled(blank).Style(
 				ui.LiveOpacity(func() float32 {
 					if blank.Get() {
 						return 0.5
@@ -499,11 +500,11 @@ func (a *app) deletePlaylistDialog() {
 	p := a.pal
 	d := &a.deleting
 	ui.DialogBase(d.open, func(backdrop, panel ui.Element) {
-		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
+		backdrop.Style(style.Background(dialogBackdropTint)).Material(glass.Blur{Radius: 8})
 		panel.Key("playlist-delete").Style(
 			style.Width(360), style.Padding(24), style.Radius(18), style.Gap(8),
-			style.Background(p.bg), style.BorderWidth(1), style.BorderColor(p.hairline),
-			style.Shadow(style.BoxShadow{X: 0, Y: 24, Blur: 60, Spread: -12, Color: style.RGBA(0, 0, 0, 0.4)}),
+			style.Background(p.bg), style.BorderWidth(1), style.BorderColor(p.line),
+			style.Shadow(style.BoxShadow{X: 0, Y: 24, Blur: 60, Spread: -12, Color: dialogLightShadow}),
 			dialogAnim,
 			style.Enter(style.Opacity(0), style.Scale(0.94)),
 			style.Exit(style.Opacity(0), style.Scale(0.96)),
@@ -517,7 +518,7 @@ func (a *app) deletePlaylistDialog() {
 			pillButton(nil, T("Cancel"), p.subtle, p.text).Key("cancel").OnClick(func() {
 				d.open.Set(false)
 			})
-			pillButton(nil, T("Delete"), p.accent, p.onAccent).Key("delete").OnClick(func() {
+			pillButton(nil, T("Delete"), p.button, p.onButton).Key("delete").OnClick(func() {
 				a.deleteChosen()
 			})
 		})

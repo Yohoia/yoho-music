@@ -268,7 +268,7 @@ func (a *app) radioCard(lib *library) {
 	)
 	card.Children(func() {
 		ui.Show(func() bool { return in.Get() < 1 }, func() {
-			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(24), ui.GradientFill(ui.LinearGradient{Angle: 135, Oklab: true, From: s.Oklch(0.42, 0.14, 20), To: s.Oklch(0.3, 0.1, 300)}))
+			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(24), ui.GradientFill(ui.LinearGradient{Angle: 135, From: s.Hex("#2c2c34"), To: s.Hex("#18181c")}))
 		})
 		ui.Show(func() bool { return backdrop(art.Get()) != nil }, func() {
 			ui.Image(func() ui.ImageSource { return backdrop(art.Get()) }).Fit(ui.Cover).Style(

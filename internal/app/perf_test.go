@@ -252,6 +252,10 @@ func TestSignalHygiene(t *testing.T) {
 		settled(tt)
 		a.signIn.open.Set(false)
 		settled(tt)
+		a.openPluginDetail(a.library)
+		settled(tt)
+		a.closePluginDetail()
+		settled(tt)
 
 		check(t, "main-and-now-playing", tt)
 	})
@@ -263,7 +267,7 @@ func TestSignalHygiene(t *testing.T) {
 		a.updates = true
 		tt := ui.NewTester(a.settingsView, 780, 800)
 		settled(tt)
-		for _, p := range []string{"general", "playback", "cache", "updates"} {
+		for _, p := range []string{"general", "playback", "cache", "updates", "about"} {
 			a.settingsPage.Set(p)
 			settled(tt)
 		}

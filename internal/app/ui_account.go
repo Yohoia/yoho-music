@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -203,11 +204,11 @@ func (a *app) signInDialog(p palette) {
 	c := ui.Current()
 	d := &a.signIn
 	ui.DialogBase(d.open, func(backdrop, panel ui.Element) {
-		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
+		backdrop.Style(style.Background(dialogBackdropTint)).Material(glass.Blur{Radius: 8})
 		panel.Key("sign-in").Style(
 			style.Width(360), style.Padding(24), style.Radius(18), style.Gap(10),
-			style.Background(p.bg), style.BorderWidth(1), style.BorderColor(p.hairline),
-			style.Shadow(style.BoxShadow{X: 0, Y: 24, Blur: 60, Spread: -12, Color: style.RGBA(0, 0, 0, 0.4)}),
+			style.Background(p.bg), style.BorderWidth(1), style.BorderColor(p.line),
+			style.Shadow(style.BoxShadow{X: 0, Y: 24, Blur: 60, Spread: -12, Color: dialogLightShadow}),
 			dialogAnim,
 			style.Enter(style.Opacity(0), style.Scale(0.94)),
 			style.Exit(style.Opacity(0), style.Scale(0.96)),

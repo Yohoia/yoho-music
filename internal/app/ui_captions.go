@@ -170,7 +170,7 @@ func (a *app) modelCard() {
 						cs.rev.Get()
 					}
 					return m.err
-				}).Style(style.FontSize(13), style.TextColor(style.Hex("#ff8a80")))
+				}).Style(style.FontSize(13), style.TextColor(style.Hex("#f28b8d")))
 			})
 			ui.Row().Style(style.Margin(6, 0, 0, 0)).Children(func() {
 				pillButtonDyn(nil, func() string {
@@ -242,15 +242,15 @@ func (a *app) captionSettings(row func(label, desc string, control func())) {
 		ui.DynamicOn(state.Get, func(st int) {
 			switch st {
 			case 1:
-				ui.Button(T("Cancel")).Key("model").OnClick(func() {
+				settingsCapsuleButton(a.pal, "model", T("Cancel"), false, nil, func() {
 					a.cancelModelDownload()
 				})
 			case 2:
-				ui.Button(T("Delete")).Key("model").OnClick(func() {
+				settingsCapsuleButton(a.pal, "model", T("Delete"), false, nil, func() {
 					a.deleteModel()
 				})
 			default:
-				ui.Button(T("Download")).Key("model").OnClick(func() {
+				settingsCapsuleButton(a.pal, "model", T("Download"), true, nil, func() {
 					a.startModelDownload()
 				})
 			}

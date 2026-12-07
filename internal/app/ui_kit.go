@@ -159,6 +159,41 @@ var (
 		style.RGBA(9, 9, 11, 0.06),
 		style.RGBA(255, 255, 255, 0.10),
 	)
+	// Semantic accents for plugin market badges, cards, and soft destructive/error states.
+	marketCardBg = style.LightDark(
+		style.Hex("#ffffff"),
+		style.Hex("#1c1c20"),
+	)
+	marketCardBorderHover = style.LightDark(
+		style.Hex("#c7c7d1"),
+		style.Hex("#4a4a55"),
+	)
+	marketTrayBg = style.LightDark(
+		style.Hex("#f2f2f5"),
+		style.Hex("#26262c"),
+	)
+	marketDescColor = style.LightDark(
+		style.Hex("#3f3f46"),
+		style.Hex("#c4c4cc"),
+	)
+	marketSuccessColor = style.LightDark(
+		style.Hex("#17734a"),
+		style.Hex("#76d4a2"),
+	)
+	marketKindColor = style.LightDark(
+		style.Hex("#4f46e5"),
+		style.Hex("#818cf8"),
+	)
+	marketSoftRed = style.LightDark(
+		style.Hex("#e56b6f"),
+		style.Hex("#f28b8d"),
+	)
+	marketSoftRedHover = style.LightDark(
+		style.RGBA(239, 68, 68, 0.10),
+		style.RGBA(248, 113, 113, 0.14),
+	)
+	dialogBackdropTint = style.RGBA(17, 16, 21, 0.36)
+	dialogLightShadow  = style.LightDark(style.RGBA(0, 0, 0, 0.24), style.RGBA(0, 0, 0, 0.50))
 	collectionBackdropVeil = ui.LinearGradient{
 		Angle: 180,
 		Stops: []ui.GradientStop{
@@ -657,57 +692,60 @@ func drawBars(p *ui.Painter, r ui.Rect, st *barState, n int, color style.Color, 
 	}
 }
 
-var (
-	segTrack   = style.LightDark(style.RGBA(0, 0, 0, 0.06), style.RGBA(255, 255, 255, 0.08))
-	segCapsule = style.LightDark(style.RGB(255, 255, 255), style.RGBA(255, 255, 255, 0.24))
-	segDivider = style.LightDark(style.RGBA(0, 0, 0, 0.13), style.RGBA(255, 255, 255, 0.13))
-)
-
-// segmented is a segmented control as AppKit draws one: segments of one
-// width in a small gray track, divided by hairlines, the one chosen raised
-// on a capsule that slides to the next as it changes.
+// segmented is an achromatic capsule segmented control: equal-width segments in
+// a rounded neutral pill track, with an inverted ink/paper capsule sliding smoothly
+// to the chosen segment.
 func segmented(selected *ui.Signal[int], onChange func(int), labels ...string) {
-	const height, inset, radius = 24, 2, 6
+	const height, inset = 32, 3
+	const outerRadius = height / 2
+	const pillRadius = (height - 2*inset) / 2
 	width := float32(0)
 	for _, l := range labels {
-		w := ui.ShapeText(l, style.FontSize(13), 0).Width
+		w := ui.ShapeText(l, style.FontSize(12.5), 0).Width
 		width = max(width, w+26)
 	}
 	parts := ui.SegmentedBase(selected)
 	at := ui.AnimateTo(func() float32 { return float32(selected.Get()) }, ui.Animation{Spring: ui.SpringOptions{Duration: 280 * time.Millisecond, Bounce: 0.08}})
-	n := len(labels)
 	parts.Group.Style(
-		style.Height(height), style.Padding(inset), style.Radius(radius), style.Background(segTrack),
+		style.Height(height), style.Padding(inset), style.Radius(outerRadius), style.Background(appPalette.sidebar),
 	).Draw(func(p *ui.Painter, r ui.Rect) {
 		pos := at.Peek()
-		dark := p.Theme().Dark
-		divider := p.Theme().Resolve(segDivider)
-		capsule := p.Theme().Resolve(segCapsule)
-		// Hairlines between segments, but beside the capsule.
-		for i := 1; i < n; i++ {
-			if d := float32(i) - pos; d > -1 && d < 2 {
-				continue
-			}
-			x := r.X + inset + float32(i)*width
-			p.Fill(ui.Rect{X: x - 0.5, Y: r.Y + 6, W: 1, H: r.H - 12}, divider, 0)
-		}
+		capsule := p.Theme().Resolve(appPalette.button)
 		pill := ui.Rect{X: r.X + inset + pos*width, Y: r.Y + inset, W: width, H: r.H - 2*inset}
-		if !dark {
-			p.Shadow(pill, radius-1, 0, 0.5, 1, 0, style.RGBA(0, 0, 0, 0.2))
-			p.Shadow(pill, radius-1, 0, 1, 3, 0, style.RGBA(0, 0, 0, 0.06))
-		}
-		p.Fill(pill, capsule, radius-1)
+		p.Fill(pill, capsule, pillRadius)
 	}).Children(func() {
-		for _, l := range labels {
+		for i, l := range labels {
+			idx := i
 			seg := parts.Segment().Style(
 				style.Width(width), style.Height(height-2*inset),
 				style.Align(style.Center), style.Justify(style.Center),
-				style.Radius(radius-1),
-				style.Pressed(style.Background(segDivider)),
+				style.Radius(pillRadius),
+				style.Dynamic(func() style.Attr {
+					if selected.Get() == idx {
+						return style.Hover(style.Background(style.Transparent))
+					}
+					return style.Hover(style.Background(appPalette.hover))
+				}),
+				style.Pressed(style.Scale(0.97)),
 				style.Checked(style.Background(style.Transparent)),
 			)
 			seg.Children(func() {
-				ui.Text(l).Style(style.FontSize(13), style.TextColor(style.Palette.Text), style.SingleLine(true))
+				ui.Text(l).Style(
+					style.FontSize(12.5),
+					style.FontWeight(func() style.Weight {
+						if selected.Get() == idx {
+							return 600
+						}
+						return 500
+					}),
+					style.TextColor(func() style.Color {
+						if selected.Get() == idx {
+							return appPalette.onButton
+						}
+						return appPalette.muted
+					}),
+					style.SingleLine(true),
+				)
 			})
 		}
 	})

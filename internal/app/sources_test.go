@@ -726,8 +726,15 @@ func TestPluginsAskAnUnusedSourceItsAccount(t *testing.T) {
 	settings.Frame()
 	until(t, ch, func() bool { return lib.account != nil })
 	settled(settings)
+	if _, ok := settings.Find("Signed In"); !ok {
+		t.Errorf("doesn't show Signed In badge: %q", settings.Texts())
+	}
+	if err := settings.Click("View details for other"); err != nil {
+		t.Fatal(err)
+	}
+	settled(settings)
 	if _, ok := settings.Find("Sign Out"); !ok {
-		t.Errorf("doesn't offer to sign out: %q", settings.Texts())
+		t.Errorf("doesn't offer to sign out in detail dialog: %q", settings.Texts())
 	}
 }
 
@@ -992,6 +999,10 @@ func TestAllowPrograms(t *testing.T) {
 
 	settings := pluginsView(a, 1400)
 	settings.Frame()
+	if err := settings.Click("View details for guarded"); err != nil {
+		t.Fatal(err)
+	}
+	settled(settings)
 	if err := settings.Click("Allow Programs"); err != nil {
 		t.Fatal(err)
 	}

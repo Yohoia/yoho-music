@@ -101,18 +101,123 @@ func boneWidth(i int) float32 { return boneWidths[i%len(boneWidths)] }
 // Skeletons of the pages, shaped as homePage, trackRows and the cards they
 // show.
 
-// homeSkeleton is homePage's cards while they load, or with feature, as
-// browseRows starts a source's own Home: the card of its first songs, then a
-// row of cards under a title.
+// homeSkeleton matches the P2/P3 Home layout inside paperWrap: either two rows
+// of 5-column cards, or (with feature) the lead feature card, dashed divider,
+// 2-column paired tracks, dashed divider, and a 5-column card row.
 func (a *app) homeSkeleton(s shimmer, feature bool) {
-	ui.Column().Key("home-skeleton").Style(style.Padding(0, 12, 0, 12)).Children(func() {
+	ui.Column().Key("home-skeleton").Children(func() {
 		if !feature {
-			a.playlistCardsSkeleton(s, a.columnsPeek(168)*2, 168, false)
+			a.playlistCardsSkeleton(s, libraryGridCols*2, 168, false)
 			return
 		}
 		s.bone(dailyRadius).Style(style.Height(dailyHeight))
-		ui.Box().Style(style.Margin(34, 0, 14, 0)).Children(func() { s.text(19, 1.3).Style(style.Width(120)) })
-		a.playlistCardsSkeleton(s, a.columnsPeek(156), 156, false)
+		dashedDivider(a.pal.line).Style(style.Margin(24, 0, 20, 0))
+		a.pairedTracksSkeleton(s)
+		dashedDivider(a.pal.line).Style(style.Margin(24, 0, 20, 0))
+		ui.Box().Style(style.Margin(0, 0, 14, 0)).Children(func() { s.text(16, 1.3).Style(style.Width(128)) })
+		a.playlistCardsSkeleton(s, libraryGridCols, 156, false)
+	})
+}
+
+// pairedTracksSkeleton matches the 2-column paired hot-tracks block on Home.
+func (a *app) pairedTracksSkeleton(s shimmer) {
+	ui.Box().Style(
+		style.Columns(style.Repeat(2, style.Fr(1))),
+		style.GapX(24), style.GapY(12),
+	).Children(func() {
+		for col := range 2 {
+			ui.Column().Key(col).Style(style.Gap(10), style.MinWidth(0)).Children(func() {
+				s.text(16, 1.3).Style(style.Width(116), style.Margin(0, 0, 4, 0))
+				for row := range 3 {
+					i := col*3 + row
+					ui.Row().Key(row).Style(style.Height(56), style.Gap(12), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+						s.bone(10).Style(style.Width(56), style.Height(56))
+						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(5)).Children(func() {
+							s.text(14, 1.3).Style(style.Width(style.Percent(boneWidth(i) * 0.85)))
+							s.text(12, 1.3).Style(style.Width(style.Percent(boneWidth(i+4) * 0.55)))
+						})
+						s.text(12, 1.3).Style(style.Width(32))
+					})
+				}
+			})
+		}
+	})
+}
+
+// pluginMarketSkeleton matches the 2-column r=16pt plugin market card grid.
+func (a *app) pluginMarketSkeleton(s shimmer, n int) {
+	p := a.pal
+	ui.Box().Key("market-skeleton").Style(
+		style.Columns(style.Repeat(2, style.Fr(1))),
+		style.GapX(16), style.GapY(16),
+	).Children(func() {
+		for i := range n {
+			ui.Column().Key(i).Style(
+				style.Radius(16), style.Padding(18), style.Gap(14),
+				style.Background(marketCardBg),
+				style.BorderWidth(1), style.BorderColor(p.line),
+			).Children(func() {
+				ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+					s.bone(12).Style(style.Width(pluginTileSize), style.Height(pluginTileSize))
+					ui.Column().Style(style.Height(pluginTileSize), style.Grow(1), style.MinWidth(0), style.Padding(2, 0), style.Justify(style.SpaceBetween)).Children(func() {
+						s.text(16, 1.25).Style(style.Width(style.Percent(boneWidth(i))))
+						s.text(12, 1.25).Style(style.Width(76))
+					})
+					s.bone(14).Style(style.Width(64), style.Height(28))
+				})
+				ui.Column().Style(style.Gap(4)).Children(func() {
+					s.text(13, 1.45).Style(style.Width(style.Percent(92)))
+					s.text(13, 1.45).Style(style.Width(style.Percent(boneWidth(i + 2))))
+				})
+				ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+					s.text(12, 1.3).Style(style.Width(58))
+					s.text(12, 1.3).Style(style.Width(42))
+					ui.Spacer()
+					s.text(12, 1.3).Style(style.Width(96))
+				})
+			})
+		}
+	})
+}
+
+// peekSkeleton matches the right-side Peek drawer hero, segmented toggle (for
+// artists), dashed divider, and track rows while loading.
+func (a *app) peekSkeleton(sh shimmer, isArtist bool) {
+	coverSize, radius := float32(84), float32(14)
+	if isArtist {
+		coverSize, radius = 80, 40
+	}
+	ui.Column().Key("peek-skeleton").Style(style.Grow(1), style.Padding(6, 20, 20, 20), style.Gap(6)).Children(func() {
+		ui.Row().Style(style.Align(style.Center), style.Gap(16), style.Padding(0, 0, 12, 0)).Children(func() {
+			sh.bone(radius).Style(style.Width(coverSize), style.Height(coverSize))
+			ui.Column().Style(style.Grow(1), style.Gap(8)).Children(func() {
+				sh.bone(6).Style(style.Width(148), style.Height(20))
+				sh.bone(5).Style(style.Width(112), style.Height(12))
+				ui.Row().Style(style.Gap(8), style.Padding(4, 0, 0, 0)).Children(func() {
+					sh.bone(15).Style(style.Width(76), style.Height(30))
+					sh.bone(15).Style(style.Width(68), style.Height(30))
+				})
+			})
+		})
+		dashedDivider(a.pal.line)
+		ui.Row().Style(style.Align(style.Center), style.Padding(6, 0, 6, 0)).Children(func() {
+			sh.text(13, 1.3).Style(style.Width(52))
+			ui.Spacer()
+			if isArtist {
+				sh.bone(15).Style(style.Width(116), style.Height(28))
+			}
+		})
+		for i := range 6 {
+			ui.Row().Key(i).Style(style.Height(50), style.Align(style.Center), style.Gap(10), style.NoShrink(true)).Children(func() {
+				sh.bone(4).Style(style.Width(18), style.Height(12))
+				sh.bone(7).Style(style.Width(36), style.Height(36))
+				ui.Column().Style(style.Grow(1), style.Gap(5)).Children(func() {
+					sh.text(13, 1.3).Style(style.Width(style.Percent(boneWidth(i) * 0.85)))
+					sh.text(11, 1.3).Style(style.Width(style.Percent(boneWidth(i+4) * 0.55)))
+				})
+				sh.bone(4).Style(style.Width(32), style.Height(11))
+			})
+		}
 	})
 }
 

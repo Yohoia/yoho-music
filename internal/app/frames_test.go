@@ -176,42 +176,79 @@ func contactSheet(shots []image.Image, cols int) image.Image {
 	return out
 }
 
-// With MM_FRAMES set, saves the Plugins page as it lists the sources: the local
-// files, a plugin that asks for a couple of things, and one just installed.
+// With MM_FRAMES set, saves the Plugins page (2-column grid) and 2-column detail
+// dialog in both light and dark appearances.
 func TestPluginsFrame(t *testing.T) {
 	dir := framesDir(t)
-	a := newTestApp()
-	a.libs = nil
-	a.local = local.New(t.TempDir())
-	addFake(a, a.local)
-	plugin := newFakeSource("radio-garden")
-	plugin.info.Name = "Example Source"
-	plugin.info.Version = "1.2.0"
-	plugin.info.Settings = []music.Setting{
-		{Key: "apiKey", Label: "API Key", Help: "Keys are free for personal use.", Link: "https://example.com/keys"},
-		{Key: "region", Label: "Region"},
+	for _, dark := range []bool{false, true} {
+		a := newTestApp()
+		a.libs = nil
+		a.local = local.New(t.TempDir())
+		addFake(a, a.local)
+		plug := newFakeSource("radio-garden")
+		plug.info.Name = "Example Source"
+		plug.info.Version = "1.2.0"
+		plug.info.Settings = []music.Setting{
+			{Key: "apiKey", Label: "API Key", Help: "Keys are free for personal use.", Link: "https://example.com/keys"},
+			{Key: "region", Label: "Region"},
+		}
+		plug.vals["region"] = "Nordics"
+		a.library = addFake(a, plug)
+		a.account = &music.Account{ID: "1", Name: "Alex"}
+		a.needsSetup = true
+		wasAvatar := ownerAvatar
+		ownerAvatar = func(owner string) string { return "avatar:" + owner }
+		a.art.art[sized("avatar:o", pluginTileSize*3)] = &artwork{bmp: ui.NewBitmap(coverImage(s.RGB(20, 20, 30), s.RGB(90, 200, 170)))}
+		gh := addFake(a, githubPlugin(t))
+		a.settings.PluginUpdates = map[string]string{gh.id: "v0.2.0"}
+		tools := &guardedSource{fakeSource: newFakeSource("tools")}
+		tools.info.Name = "Podcast Tools"
+		tools.info.Version = "0.9.1"
+		tools.perms.Process = []string{"ffmpeg"}
+		tools.perms.Network = []string{"api.example.com"}
+		tools.info.Settings = []music.Setting{
+			{Key: "apiKey", Label: "API Key", Help: "Keys are free for personal use."},
+			{Key: "quality", Label: "Audio Quality", Type: "select", Options: []music.SettingOption{{Value: "high", Label: "High"}, {Value: "lossless", Label: "Lossless"}}},
+		}
+		toolsLib := addFake(a, tools)
+		a.local.AddFolders(t.TempDir())
+		a.installer.marked = gh.id
+		tt := pluginsView(a, 780)
+		tt.SetDark(dark)
+		settled(tt)
+		suffix := "light"
+		if dark {
+			suffix = "dark"
+		}
+		saveFrame(t, dir, "plugins-"+suffix+".png", tt.Image())
+
+		a.openPluginDetail(toolsLib)
+		settled(tt)
+		saveFrame(t, dir, "plugin-detail-"+suffix+".png", tt.Image())
+		ownerAvatar = wasAvatar
 	}
-	plugin.vals["region"] = "Nordics"
-	a.library = addFake(a, plugin)
-	a.account = &music.Account{ID: "1", Name: "Alex"}
-	a.needsSetup = true
-	// GH, from GitHub with no icon of its own, shows its owner's picture.
-	wasAvatar := ownerAvatar
-	defer func() { ownerAvatar = wasAvatar }()
-	ownerAvatar = func(owner string) string { return "avatar:" + owner }
-	a.art.art[sized("avatar:o", pluginTileSize*3)] = &artwork{bmp: ui.NewBitmap(coverImage(s.RGB(20, 20, 30), s.RGB(90, 200, 170)))}
-	gh := addFake(a, githubPlugin(t))
-	a.settings.PluginUpdates = map[string]string{gh.id: "v0.2.0"}
-	tools := &guardedSource{fakeSource: newFakeSource("tools")}
-	tools.info.Name = "Podcast Tools"
-	tools.perms.Process = []string{"ffmpeg"}
-	tools.perms.Network = []string{"api.example.com"}
-	addFake(a, tools)
-	a.local.AddFolders(t.TempDir())
-	a.installer.marked = gh.id // as it shows just installed
-	tt := pluginsView(a, 1100)
-	settled(tt)
-	saveFrame(t, dir, "plugins.png", tt.Image())
+}
+
+// With MM_FRAMES set, saves the independent Settings window (General and Playback)
+// in light and dark appearances.
+func TestSettingsWindowFrames(t *testing.T) {
+	dir := framesDir(t)
+	for _, dark := range []bool{false, true} {
+		a := newTestApp()
+		a.updates = true
+		tt := ui.NewTester(a.settingsView, 780, 640)
+		tt.SetDark(dark)
+		settled(tt)
+		suffix := "light"
+		if dark {
+			suffix = "dark"
+		}
+		saveFrame(t, dir, "settings-general-"+suffix+".png", tt.Image())
+
+		a.settingsPage.Set("playback")
+		settled(tt)
+		saveFrame(t, dir, "settings-playback-"+suffix+".png", tt.Image())
+	}
 }
 
 // With MM_FRAMES set, saves Now Playing with and without a radio: the
