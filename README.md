@@ -285,7 +285,6 @@ yoho-music/
 ├── icon/                      # macOS layered AppIcon (.icon) and tray icon generators
 ├── resources/                 # Packaged app icons (icon.png, icon-dev.png)
 ├── scripts/sherpa/            # Native sherpa-onnx library packaging & signing tool
-├── website/                   # Project website (SolidJS + Vite + Cloudflare Workers)
 └── assets/readme/             # README visual assets & native UI captures
 ```
 
@@ -301,10 +300,9 @@ go run ./scripts/sherpa -sign "Developer ID Application: …"
 gh release create sherpa-onnx-2.0.1 --repo Yohoia/yoho-music --prerelease --latest=false build/sherpa/*
 ```
 
-### Website &amp; Releases
+### Releases
 
-- **Website (`website/`):** `bun run dev`, `bun run build`, `bun run deploy` (requires Bun and Cloudflare Wrangler login).
-- **Releases:** Managed by [`.github/workflows/release.yml`](.github/workflows/release.yml) — see [`RELEASING.md`](RELEASING.md) for version bumps, tagging, signing secrets, and draft release publishing.
+Managed by [`.github/workflows/release.yml`](.github/workflows/release.yml) — see [`RELEASING.md`](RELEASING.md) for version bumps, tagging, signing secrets, and draft release publishing.
 
 ---
 
