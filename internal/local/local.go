@@ -170,6 +170,7 @@ func (s *Source) Info() music.Info {
 		Playback: music.PlaybackStream,
 		Navigation: []music.NavItem{
 			{Builtin: "home"},
+			{Builtin: "playlists"},
 			{Title: i18n.T("Songs"), Page: "songs", Icon: "note"},
 			{Title: i18n.T("Albums"), Page: "albums", Icon: "album"},
 			{Title: i18n.T("Artists"), Page: "artists", Icon: "artist"},

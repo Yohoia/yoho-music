@@ -16,18 +16,23 @@ import (
 
 const pagePad = 40
 
+// paperContentWidth returns the width of the centered 78% paper column.
+func paperContentWidth(winWidth float32) float32 {
+	return winWidth * paperWidthPercent / 100
+}
+
 // columns returns how many cards of at least min DIPs fit across the page
 // (tracked on window size).
 func (a *app) columns(min float32) int {
 	w := ui.Current().Size().Get().Width
-	inner := w - sidebarWidth - 2*pagePad
+	inner := paperContentWidth(w)
 	return max(2, int((inner+20)/(min+20)))
 }
 
 // columnsPeek is columns without subscribing to window size.
 func (a *app) columnsPeek(min float32) int {
 	w := ui.Current().Size().Peek().Width
-	inner := w - sidebarWidth - 2*pagePad
+	inner := paperContentWidth(w)
 	return max(2, int((inner+20)/(min+20)))
 }
 
@@ -93,23 +98,25 @@ func (a *app) homePage() {
 		top, bottom := a.insets()
 		ui.ScrollView().Key(a.route.Peek()).TrackScroll(a.pageScroll).Style(
 			style.Grow(1),
-			style.Padding(top+pageGap, pagePad-12, bottom+48, pagePad-12),
+			style.Padding(top+pageGap, 0, bottom+48, 0),
 		).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
-			ui.Box().Style(style.Padding(0, 12, 0, 12)).Children(func() { a.homeHello(now) })
-			if nothing {
-				a.homeSkeleton(a.pageShimmer(), lib.can("home"))
-				return
-			}
-			if len(lib.recent) > 0 {
-				ui.Box().Style(style.Padding(0, 12, 0, 12)).Children(func() { a.section(T("Recently Played")).Style(style.Margin(0, 0, 8, 0)) })
-				recent := lib.recent[:min(len(lib.recent), 8)]
-				for i := range recent {
-					a.trackRow(recent, i, true, "")
+			paperWrap(func() {
+				a.homeHello(now)
+				if nothing {
+					a.homeSkeleton(a.pageShimmer(), lib.can("home"))
+					return
 				}
-			}
-			lists := append(append([]music.Playlist(nil), lib.mine...), lib.saved...)
-			if len(lists) > 0 {
-				ui.Column().Style(style.Padding(0, 12, 0, 12)).Children(func() {
+				if len(lib.recent) > 0 {
+					a.section(T("Recently Played")).Style(style.Margin(0, 0, 8, 0))
+					recent := lib.recent[:min(len(lib.recent), 8)]
+					ui.Column().Style(style.Margin(0, -12, 0, -12)).Children(func() {
+						for i := range recent {
+							a.trackRow(recent, i, true, "")
+						}
+					})
+				}
+				lists := append(append([]music.Playlist(nil), lib.mine...), lib.saved...)
+				if len(lists) > 0 {
 					a.section(T("Playlists"))
 					ui.Box().Style(
 						style.Dynamic(func() style.Attr { return style.Columns(style.Repeat(a.columns(168), style.Fr(1))) }),
@@ -119,8 +126,8 @@ func (a *app) homePage() {
 							a.playlistCard(&lists[i])
 						}
 					})
-				})
-			}
+				}
+			})
 		})
 	})
 }
@@ -170,12 +177,12 @@ func (a *app) emptyHome() {
 			}
 			ui.Text(title).Style(style.FontSize(22), style.FontWeight(700), style.LetterSpacing(-0.3))
 			ui.Text(sub).Style(style.FontSize(13.5), style.TextColor(p.muted), style.TextAlign(style.Center), style.MaxWidth(420), style.LineHeight(1.45))
-			pillButton(iconPlus, T("Add a Music Folder"), p.accent, p.onAccent).Key("add-folder").Style(style.Margin(10, 0, 0, 0)).OnClick(func() {
+			pillButton(iconPlus, T("Add a Music Folder"), p.button, p.onButton).Key("add-folder").Style(style.Margin(10, 0, 0, 0)).OnClick(func() {
 				a.addMusicFolder()
 			})
 		case lib.signedOut():
 			ui.Text(Tf("Sign in to %s", lib.name())).Style(style.FontSize(22), style.FontWeight(700), style.LetterSpacing(-0.3))
-			pillButton(iconUser, T("Sign In"), p.accent, p.onAccent).Key("sign-in").Style(style.Margin(10, 0, 0, 0)).OnClick(func() {
+			pillButton(iconUser, T("Sign In"), p.button, p.onButton).Key("sign-in").Style(style.Margin(10, 0, 0, 0)).OnClick(func() {
 				a.promptSignIn(lib)
 			})
 		default:
@@ -321,7 +328,7 @@ func (a *app) coverPlayButton(cardHovered *ui.Signal[bool], play func()) {
 		style.Position(style.Absolute), style.Bottom(10), style.Right(10),
 		style.Width(38), style.Height(38), style.Radius(999),
 		style.Align(style.Center), style.Justify(style.Center),
-		style.Background(a.pal.accent), style.TextColor(style.RGB(255, 255, 255)),
+		style.Background(a.pal.button), style.TextColor(a.pal.onButton),
 		style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 12, Spread: 0, Color: style.RGBA(0, 0, 0, 0.3)}),
 		style.Dynamic(func() style.Attr {
 			bh := btnHovered.Get()
@@ -409,7 +416,7 @@ func (a *app) playlistHeader(pl *music.Playlist) {
 // shuffled.
 func (a *app) playButtons(tracks []music.Track) {
 	p := a.pal
-	pillButton(iconPlay, T("Play"), p.accent, p.onAccent).Key("play").OnClick(func() {
+	pillButton(iconPlay, T("Play"), p.button, p.onButton).Key("play").OnClick(func() {
 		if a.pl.Shuffle() {
 			a.pl.ToggleShuffle()
 		}
@@ -559,10 +566,11 @@ func (a *app) trackRows(tracks []music.Track, covers bool, header func(), footer
 	for i := range footer {
 		items = append(items, trackListItem{kind: 2, idx: i})
 	}
+	sz := ui.Current().Size()
 	l := ui.List(items, func(it trackListItem) trackListItem { return it }, func(it trackListItem, _ ui.ListRow) {
 		switch it.kind {
 		case 0:
-			ui.Column().Children(header)
+			ui.Column().Style(style.Padding(0, 12, 0, 12)).Children(header)
 		case 1:
 			a.trackRow(tracks, it.idx, covers, pid)
 		case 2:
@@ -570,7 +578,10 @@ func (a *app) trackRows(tracks []music.Track, covers bool, header func(), footer
 		}
 	}).Style(
 		style.Grow(1),
-		style.Padding(top+pageGap, pagePad-12, bottom+32, pagePad-12),
+		style.Dynamic(func() style.Attr {
+			pad := max(float32(12), paperMarginX(sz.Get().Width)-12)
+			return style.Padding(top+pageGap, pad, bottom+32, pad)
+		}),
 	)
 	l.Key(a.route.Peek()).TrackScroll(a.pageScroll).ScrollbarInsets(style.Pad(top, 0, bottom, 0))
 }
@@ -598,7 +609,7 @@ func (a *app) trackRow(tracks []music.Track, i int, covers bool, pid string) {
 	// An album's page has no column of the album its songs are on.
 	isAlbumPage := a.route.Peek().page == pageAlbum
 	wide := ui.NewMemo(func() bool {
-		return !isAlbumPage && sz.Get().Width-sidebarWidth > 820
+		return !isAlbumPage && paperContentWidth(sz.Get().Width) > 740
 	})
 
 	row := ui.ButtonBase().Key(tr.ID).Style(

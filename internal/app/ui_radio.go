@@ -150,37 +150,39 @@ func (a *app) stationsPage() {
 		}
 		top, bottom := a.insets()
 		ui.ScrollView().Key(a.route.Peek()).TrackScroll(a.pageScroll).Style(
-			s.Grow(1), s.Padding(top+pageGap, pagePad, bottom+48, pagePad),
+			s.Grow(1), s.Padding(top+pageGap, 0, bottom+48, 0),
 		).ScrollbarInsets(s.Pad(top, 0, bottom, 0)).Children(func() {
-			// A few stations are ways of one radio, chosen with a switch by the heading;
-			// more are a grid of their own under the card.
-			few := len(lib.stations) > 1 && len(lib.stations) <= maxSwitchedStations
-			ui.Row().Style(s.Align(s.End)).Children(func() {
-				ui.Box().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0)).Children(func() { a.heading(a.builtinTitle("stations"), T("Music without end")) })
-				if few {
-					a.stationSwitch(lib)
+			paperWrap(func() {
+				// A few stations are ways of one radio, chosen with a switch by the heading;
+				// more are a grid of their own under the card.
+				few := len(lib.stations) > 1 && len(lib.stations) <= maxSwitchedStations
+				ui.Row().Style(s.Align(s.End)).Children(func() {
+					ui.Box().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0)).Children(func() { a.heading(a.builtinTitle("stations"), T("Music without end")) })
+					if few {
+						a.stationSwitch(lib)
+					}
+				})
+				if !lib.stationsOnce {
+					a.playlistCardsSkeleton(a.pageShimmer(), a.columnsPeek(156), 156, false)
+					return
 				}
-			})
-			if !lib.stationsOnce {
-				a.playlistCardsSkeleton(a.pageShimmer(), a.columnsPeek(156), 156, false)
-				return
-			}
-			if len(lib.stations) == 0 {
-				a.empty(T("No stations yet"))
-				return
-			}
-			a.radioCard(lib)
-			if len(lib.stations) <= maxSwitchedStations {
-				return
-			}
-			a.section(T("Stations"))
-			ui.Box().Style(
-				s.Dynamic(func() s.Attr { return s.Columns(s.Repeat(a.columns(156), s.Fr(1))) }),
-				s.GapX(20), s.GapY(28),
-			).Children(func() {
-				for i := range lib.stations {
-					a.stationCard(&lib.stations[i])
+				if len(lib.stations) == 0 {
+					a.empty(T("No stations yet"))
+					return
 				}
+				a.radioCard(lib)
+				if len(lib.stations) <= maxSwitchedStations {
+					return
+				}
+				a.section(T("Stations"))
+				ui.Box().Style(
+					s.Dynamic(func() s.Attr { return s.Columns(s.Repeat(a.columns(156), s.Fr(1))) }),
+					s.GapX(20), s.GapY(28),
+				).Children(func() {
+					for i := range lib.stations {
+						a.stationCard(&lib.stations[i])
+					}
+				})
 			})
 		})
 	})

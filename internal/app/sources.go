@@ -247,7 +247,9 @@ func (a *app) activate(lib *library) {
 	a.settings.Source = lib.id
 	a.settings.save()
 	a.dismissSuggestions()
+	a.cancelQuickSearch()
 	a.accountOpen.Set(false)
+	a.searchOpen.Set(false)
 	a.startLibrary(lib)
 }
 

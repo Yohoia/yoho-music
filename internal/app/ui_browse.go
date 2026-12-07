@@ -211,6 +211,7 @@ func (a *app) browseRows(page *music.Browse, pageID string, header func()) {
 		return out
 	}, nil)
 
+	sz := c.Size()
 	l := ui.List(items, func(it browseListItem) browseListItem { return it }, func(it browseListItem, _ ui.ListRow) {
 		if it.header {
 			ui.Column().Style(style.Padding(0, 12, 0, 12)).Children(header)
@@ -238,7 +239,10 @@ func (a *app) browseRows(page *music.Browse, pageID string, header func()) {
 		}
 	}).Style(
 		style.Grow(1),
-		style.Padding(top+pageGap, pagePad-12, bottom+32, pagePad-12),
+		style.Dynamic(func() style.Attr {
+			pad := max(float32(12), paperMarginX(sz.Get().Width)-12)
+			return style.Padding(top+pageGap, pad, bottom+32, pad)
+		}),
 	)
 	l.Key(a.route.Peek()).TrackScroll(a.pageScroll).ScrollbarInsets(style.Pad(top, 0, bottom, 0))
 }

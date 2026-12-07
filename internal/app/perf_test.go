@@ -183,6 +183,7 @@ func TestSignalHygiene(t *testing.T) {
 
 		for _, r := range []route{
 			{page: pageHome, src: "fake"},
+			{page: pagePlaylists, src: "fake"},
 			{page: pagePlaylist, src: "fake", id: "10"},
 			{page: pageArtist, src: "fake", id: "12"},
 			{page: pageAlbum, src: "fake", id: "8"},
@@ -228,7 +229,17 @@ func TestSignalHygiene(t *testing.T) {
 		a.nowPlaying.Set(false)
 		settled(tt)
 
-		// Dialogs.
+		// Dialogs and popovers.
+		a.route.Set(route{page: pageHome, src: "fake"})
+		settled(tt)
+		a.accountOpen.Set(true)
+		settled(tt)
+		a.accountOpen.Set(false)
+		settled(tt)
+		a.searchOpen.Set(true)
+		settled(tt)
+		a.searchOpen.Set(false)
+		settled(tt)
 		a.promptSignIn(a.library)
 		settled(tt)
 		a.signIn.open.Set(false)

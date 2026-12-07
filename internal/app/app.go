@@ -140,6 +140,7 @@ type pageKind int
 
 const (
 	pageHome pageKind = iota
+	pagePlaylists
 	pagePlaylist
 	pageSearch
 	pageStations
@@ -225,19 +226,15 @@ type app struct {
 	settingPending  map[string]*settingWrite      // last queued value per source/key
 	settingEditsRev *ui.Signal[int]
 
-	// Where the page and the sidebar are scrolled, kept while Now Playing
-	// covers them, unbuilt.
+	// Where the page is scrolled, kept while Now Playing covers it, unbuilt.
 	pageScroll     *ui.ScrollState
-	navScroll      *ui.ScrollState
 	pageBottomPad  *ui.Signal[float32] // extra bottom padding of the current scrollable page
 	scrolled       route               // the page pageScroll is of
 	settingsScroll *ui.ScrollState
 
-	mineCollapsed  *ui.Signal[bool]
-	savedCollapsed *ui.Signal[bool]
-
-	query     *ui.Signal[string]
-	searchBox ui.Element
+	query      *ui.Signal[string]
+	searchOpen *ui.Signal[bool] // Spotlight search modal shows
+	quick      quickSearchState // debounced live results for Spotlight search
 
 	settingsPage      *ui.Signal[string] // the settings' page that shows
 	settingsQuery     *ui.Signal[string] // what's searched for in the settings
@@ -317,12 +314,10 @@ func newApp() *app {
 		settingText:     map[string]*ui.Signal[string]{},
 		settingEditsRev: ui.NewSignal(0),
 		pageScroll:      ui.NewScrollState(),
-		navScroll:       ui.NewScrollState(),
 		pageBottomPad:   ui.NewSignal(float32(32)),
 		settingsScroll:  ui.NewScrollState(),
-		mineCollapsed:   ui.NewSignal(false),
-		savedCollapsed:  ui.NewSignal(false),
 		query:           ui.NewSignal(""),
+		searchOpen:      ui.NewSignal(false),
 		settingsPage:    ui.NewSignal(""),
 		settingsQuery:   ui.NewSignal(""),
 		nowPlaying:      ui.NewSignal(false),
@@ -357,6 +352,7 @@ func newApp() *app {
 	a.deleting.rev = ui.NewSignal(0)
 	a.comments.init()
 	a.suggestions.rev = ui.NewSignal(0)
+	a.quick.rev = ui.NewSignal(0)
 	a.barScrub.init()
 	a.npScrub.init()
 	a.npCoverState.init()
@@ -561,13 +557,11 @@ func Run() error {
 			MinHeight:     580,
 			StateKey:      "main",
 			TitleBarStyle: mygo.TitleBarHidden,
-			// As tall as the edge over a page (Linux, Windows).
-			TitleBarHeight: buttonsHeight,
-			// Inset from the corner, within the sidebar, as macOS 26's
-			// apps with a sidebar place them.
-			TrafficLightPosition: &mygo.Point{X: 20, Y: 20},
-			Vibrancy:             mygo.VibrancySidebar,
-			BackgroundColor:      "light-dark(#ffffff, #141416)",
+			// Aligned with the 36pt top drag strip and macOS traffic lights.
+			TitleBarHeight:       mainTitleBarHeight,
+			TrafficLightPosition: &mygo.Point{X: 18, Y: 12},
+			Vibrancy:             "",
+			BackgroundColor:      "light-dark(#ffffff, #151517)",
 			Content:              ui.View(a.view),
 		})
 		a.setMenu()

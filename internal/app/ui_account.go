@@ -1,8 +1,6 @@
 package app
 
 import (
-	"fmt"
-	"runtime"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -293,7 +291,7 @@ func (a *app) signInDialog(p palette) {
 				}
 			})
 			ui.Show(func() bool { return !waitingMemo.Get() }, func() {
-				pillButton(nil, T("Sign In"), p.accent, p.onAccent).Key("sign-in").OnClick(func() {
+				pillButton(nil, T("Sign In"), p.button, p.onButton).Key("sign-in").OnClick(func() {
 					a.startSignIn()
 				})
 			})
@@ -318,123 +316,186 @@ func drawQR(p *ui.Painter, r ui.Rect, code *qr.Code, pad float32) {
 	}
 }
 
-// accountRow sits at the foot of the sidebar: who is signed in to the source,
-// with a dropdown of the settings and signing out; or a way to sign in, if it
-// has accounts; or else the way to the settings.
-func (a *app) accountRow() {
+// accountAvatarButton sits at the right end of the floating top bar: a 28pt
+// circular avatar inside a 32pt circular trigger that opens the source switcher popover.
+func (a *app) accountAvatarButton() {
 	p := a.pal
-	ui.Dynamic(func() {
-		lib := a.libSig.Get()
-		if lib == nil {
-			return
-		}
-		lib.accountRev.Get()
-		// As tall as what takes its place, and no way to sign in to whoever may be.
-		if lib.account == nil && lib.accountUnknown() {
-			s := a.pageShimmer()
-			ui.Row().Key("account-unknown").Style(style.Height(40), style.Padding(0, 8, 0, 8), style.Gap(10), style.Align(style.Center)).Children(func() {
-				s.bone(13).Style(style.Width(26), style.Height(26))
-				s.text(13, 1.3).Style(style.Width(96))
-			})
-			return
-		}
-		if lib.account == nil {
-			b := ui.ButtonBase().Key("account").Style(
-				style.Height(40), style.Padding(0, 8, 0, 8), style.Gap(10), style.Radius(10),
-				style.Align(style.Center), style.Justify(style.Start),
-				style.Hover(style.Background(p.hover)),
-			).FocusRing(false)
-			if lib.can("signIn") {
-				label := Tf("Sign in to %s", lib.name())
-				b.Label(label).Children(func() {
-					ui.Box().Style(style.Width(26), style.Height(26), style.Radius(13), style.Background(p.press), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-						ui.Icon(iconUser).Style(style.Width(14), style.Height(14), style.TextColor(p.muted))
-					})
-					ui.Text(label).Style(style.FontSize(13), style.FontWeight(500), style.TextColor(p.muted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
-				})
-				b.OnClick(func() {
-					a.promptSignIn(lib)
-				})
+	trigger := ui.ButtonBase().Key("source-menu-trigger").Style(
+		style.Width(32), style.Height(32), style.Radius(16),
+		style.Align(style.Center), style.Justify(style.Center),
+		style.Background(func() style.Color {
+			if a.accountOpen.Get() {
+				return p.press
+			}
+			return style.Transparent
+		}),
+		style.Hover(style.Background(p.hover)),
+		style.Pressed(style.Scale(0.94)),
+		headerBtnTransition,
+	).FocusRing(false).Label(T("Sources")).Tooltip(T("Sources")).Expanded(a.accountOpen)
+	trigger.Children(func() {
+		ui.Dynamic(func() {
+			lib := a.libSig.Get()
+			if lib != nil {
+				lib.accountRev.Get()
+			}
+			if lib != nil && lib.account != nil && lib.account.ImageURL != "" {
+				a.avatar(lib.account.ImageURL, 28, p.sidebar)
 				return
 			}
-			b.Label(T("Settings")).Children(func() {
-				ui.Box().Style(style.Width(26), style.Height(26), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-					ui.Icon(iconSettings).Style(style.Width(15), style.Height(15), style.TextColor(p.muted))
-				})
-				ui.Text(T("Settings")).Style(style.FontSize(13), style.FontWeight(500), style.TextColor(p.muted))
+			if bmp := yohoAvatar(); bmp != nil {
+				ui.Image(bmp).Fit(ui.Cover).Style(
+					style.Width(28), style.Height(28), style.Radius(14),
+					style.Background(p.sidebar), style.NoShrink(true),
+				)
+				return
+			}
+			ui.Box().Style(
+				style.Width(28), style.Height(28), style.Radius(14),
+				style.Background(p.sidebar), style.Align(style.Center), style.Justify(style.Center),
+			).Children(func() {
+				ui.Icon(iconUser).Style(style.Width(14), style.Height(14), style.TextColor(p.muted))
 			})
-			b.OnClick(func() {
-				a.openSettings()
-			})
-			return
-		}
-		acc := lib.account
-		b := ui.ButtonBase().Key("account").Style(
-			style.Height(40), style.Padding(0, 8, 0, 8), style.Gap(10), style.Radius(10),
-			style.Align(style.Center), style.Justify(style.Start),
-			style.Background(func() style.Color {
-				if a.accountOpen.Get() {
-					return p.hover
-				}
-				return style.Transparent
-			}),
-			style.Hover(style.Background(p.hover)),
-		).FocusRing(false).Label(acc.Name).Expanded(a.accountOpen)
-		b.Children(func() {
-			a.avatar(acc.ImageURL, 26, p.press)
-			ui.Text(acc.Name).Style(style.FontSize(13), style.FontWeight(600), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0))
-			ui.Icon(iconUpDown).Style(style.Width(13), style.Height(13), style.TextColor(p.faint))
 		})
-		b.OnClick(func() {
-			a.accountOpen.Set(!a.accountOpen.Peek())
-		})
-		a.accountMenu(b)
 	})
+	trigger.OnClick(func() {
+		a.accountOpen.Set(!a.accountOpen.Peek())
+	})
+	a.sourceMenuPopover(trigger)
 }
 
-// accountMenu drops up from the account row, as wide as it, in the colors
-// of the volume popover: the listener's own page, if the source has one, and
-// the settings, then signing out.
-func (a *app) accountMenu(row ui.Element) {
-	ui.PopoverBase(row, a.accountOpen, func(panel ui.Element) {
-		panel.Key("account-menu").Style(
-			style.Padding(5), style.Gap(1),
-			style.Radius(12), style.Background(popColors.fill),
-			style.BorderWidth(0.5), style.BorderColor(popColors.edge),
-			style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: -4, Color: style.RGBA(0, 0, 0, 0.2)}),
-			style.Dynamic(func() style.Attr {
-				if w := row.Bounds().W; w > 0 {
-					return style.Width(w)
+var (
+	sourceMenuBg = style.LightDark(lightPalette.bg, darkPalette.sidebar)
+	sourceMenuSh = style.LightDark(style.RGBA(0, 0, 0, 0.11), style.RGBA(0, 0, 0, 0.42))
+)
+
+// sourceMenuPopover drops down from the top-right avatar button: a 228pt wide,
+// r=22pt floating menu listing local and installed plugin sources plus sign-out
+// and account actions.
+func (a *app) sourceMenuPopover(anchor ui.Element) {
+	p := a.pal
+	ui.PopoverBase(anchor, a.accountOpen, func(panel ui.Element) {
+		panel.Key("source-menu").Style(
+			style.Width(228), style.Padding(8), style.Gap(2),
+			style.Radius(22), style.Background(sourceMenuBg),
+			style.BorderWidth(1), style.BorderColor(p.barLine),
+			style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: 0, Color: sourceMenuSh}),
+		).Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label(T("Sources"))
+
+		ui.Dynamic(func() {
+			a.libsRev.Get()
+			activeLib := a.libSig.Get()
+			if activeLib != nil {
+				activeLib.accountRev.Get()
+			}
+			for i, lib := range a.libs {
+				lib := lib
+				lib.accountRev.Get()
+				name := sourceMenuName(lib)
+				selected := activeLib == lib
+				bg := style.Transparent
+				hoverBg := p.hover
+				if selected {
+					bg = p.press
+					hoverBg = p.press
 				}
-				return style.Attr{}
-			}),
-		).Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label(T("Account"))
-		shortcut := "Ctrl+,"
-		if runtime.GOOS == "darwin" {
-			shortcut = "⌘,"
-		}
-		first := true
-		if acc := a.library.account; acc != nil && acc.Page != "" {
-			first = false
-			a.menuItem(iconUser, T("My Page"), "").AutoFocus().OnClick(func() {
-				a.accountOpen.Set(false)
-				a.openMyPage(a.library)
-			})
-		}
-		settings := a.menuItem(iconSettings, T("Settings…"), shortcut)
-		if first {
-			settings.AutoFocus()
-		}
-		settings.OnClick(func() {
-			a.accountOpen.Set(false)
-			a.openSettings()
+				row := ui.Row().Key("source-" + lib.id).Style(
+					style.Width(style.Fill), style.Height(40), style.Radius(14),
+					style.Align(style.Center),
+					style.Background(bg),
+					style.Hover(style.Background(hoverBg)),
+				)
+				row.Children(func() {
+					btn := ui.ButtonBase().Key("choose-" + lib.id).Role(ui.RoleMenuItem).Label(name).Style(
+						style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(40),
+						style.Padding(0, 10, 0, 12), style.Gap(10),
+						style.Align(style.Center), style.Justify(style.Start),
+					).FocusRing(false)
+					if !selected {
+						btn.Style(style.FocusVisible(style.Background(p.press), style.Radius(14)))
+					}
+					if i == 0 {
+						btn.AutoFocus()
+					}
+					btn.Children(func() {
+						a.sourceRowIcon(lib, 20)
+						ui.Text(name).Style(
+							style.FontSize(14), style.FontWeight(600),
+							style.TextColor(p.text), style.SingleLine(true),
+							style.Grow(1), style.Shrink(1), style.MinWidth(0),
+						)
+					})
+					btn.OnClick(func() {
+						a.accountOpen.Set(false)
+						a.switchSource(lib.id)
+					})
+
+					if lib.can("signOut") && (lib.account != nil || !lib.can("account")) {
+						outLabel := Tf("Sign out of %s", name)
+						out := ui.ButtonBase().Key("sign-out-" + lib.id).Role(ui.RoleMenuItem).Label(outLabel).Style(
+							style.Width(30), style.Height(30), style.Radius(15),
+							style.NoShrink(true), style.Margin(0, 5, 0, 0),
+							style.Align(style.Center), style.Justify(style.Center),
+							style.Hover(style.Background(p.hover)),
+							style.FocusVisible(style.Background(p.press)),
+						).FocusRing(false)
+						out.Children(func() {
+							ui.Icon(iconSignOut).Style(style.Width(14), style.Height(14), style.TextColor(p.muted))
+						})
+						out.OnClick(func() {
+							a.accountOpen.Set(false)
+							a.signOut(lib)
+						})
+					}
+				})
+			}
+
+			// Optional active-source account actions (My Page or Sign In).
+			if activeLib != nil {
+				hasMyPage := activeLib.account != nil && activeLib.account.Page != ""
+				hasSignIn := activeLib.signedOut()
+				if hasMyPage || hasSignIn {
+					ui.Box().Style(style.Height(1), style.Margin(4, 8), style.Background(p.barLine))
+				}
+				if hasMyPage {
+					a.menuItem(iconUser, T("My Page"), "").Style(style.Height(34), style.Radius(12), style.Padding(0, 12, 0, 12)).OnClick(func() {
+						a.accountOpen.Set(false)
+						a.openMyPage(activeLib)
+					})
+				}
+				if hasSignIn {
+					signInLabel := Tf("Sign in to %s", activeLib.name())
+					a.menuItem(iconUser, signInLabel, "").Style(style.Height(34), style.Radius(12), style.Padding(0, 12, 0, 12)).OnClick(func() {
+						a.accountOpen.Set(false)
+						a.promptSignIn(activeLib)
+					})
+				}
+			}
 		})
-		ui.Box().Style(style.Height(0.5), style.Margin(4, 8), style.Background(popColors.edge))
-		a.menuItem(iconSignOut, T("Sign Out"), "").OnClick(func() {
-			a.accountOpen.Set(false)
-			a.signOut(a.library)
-		})
-	}, ui.Placement{Side: ui.SideTop, Align: style.Start, Offset: 6})
+	}, ui.Placement{Side: ui.SideBottom, Align: style.End, Offset: 8})
+}
+
+func (a *app) sourceRowIcon(lib *library, size float32) {
+	p := a.pal
+	if lib.id == "local" {
+		if bmp := yohoAvatar(); bmp != nil {
+			ui.Image(bmp).Fit(ui.Cover).Style(
+				style.Width(size), style.Height(size), style.Radius(size*0.25), style.NoShrink(true),
+			)
+			return
+		}
+		ui.Icon(iconFolder).Style(style.Width(size), style.Height(size), style.TextColor(p.text), style.NoShrink(true))
+		return
+	}
+	if lib.account != nil && lib.account.ImageURL != "" {
+		a.avatar(lib.account.ImageURL, size, p.sidebar)
+		return
+	}
+	if iconURL := pluginIcon(lib); iconURL != "" {
+		a.cover(iconURL, int(size*3), size, size/2).Style(style.NoShrink(true))
+		return
+	}
+	ui.Icon(iconRadio).Style(style.Width(size), style.Height(size), style.TextColor(p.text), style.NoShrink(true))
 }
 
 // openMyPage opens the listener's own page at lib, loaded anew each time: they
@@ -452,12 +513,12 @@ func (a *app) menuItem(icon *ui.SVG, label, shortcut string) ui.Element {
 	b := ui.ButtonBase().Key(label).Role(ui.RoleMenuItem).Label(label).Style(
 		style.Height(30), style.Padding(0, 8, 0, 8), style.Gap(9), style.Radius(7),
 		style.Align(style.Center), style.Justify(style.Start),
-		style.Hover(style.Background(p.press)),
+		style.Hover(style.Background(p.hover)),
 		style.FocusVisible(style.Background(p.press)),
 	).FocusRing(false)
 	b.Children(func() {
 		ui.Icon(icon).Style(style.Width(15), style.Height(15), style.TextColor(p.muted))
-		ui.Text(label).Style(style.FontSize(13), style.Grow(1))
+		ui.Text(label).Style(style.FontSize(13), style.TextColor(p.text), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 		if shortcut != "" {
 			ui.Text(shortcut).Style(style.FontSize(12), style.TextColor(p.faint))
 		}
@@ -500,113 +561,6 @@ func (a *app) avatar(url string, size float32, empty style.Color) {
 				style.Radius(size/2),
 				ui.LiveOpacity(in),
 			)
-		})
-	})
-}
-
-// myPlaylists lists the listener's playlists under a header that opens
-// and closes them: those they made, if mine, with a button to make one
-// and a menu to rename them, or else with a menu to unsave them.
-func (a *app) myPlaylists(title string, mine bool, collapsed *ui.Signal[bool]) {
-	p := a.pal
-	type sectionKey struct {
-		lib       *library
-		mineRev   int
-		canCreate bool
-		hasMenu   bool
-	}
-	sk := ui.NewMemo(func() sectionKey {
-		a.libsRev.Get()
-		lib := a.libSig.Get()
-		if lib == nil {
-			return sectionKey{}
-		}
-		hasMenu := lib.can("savePlaylist")
-		if mine {
-			hasMenu = lib.can("renamePlaylist") || lib.can("deletePlaylist")
-		}
-		return sectionKey{
-			lib:       lib,
-			mineRev:   lib.mineRev.Get(),
-			canCreate: mine && lib.can("createPlaylist"),
-			hasMenu:   hasMenu,
-		}
-	})
-	ui.DynamicOn(sk.Get, func(k sectionKey) {
-		lib := k.lib
-		if lib == nil {
-			return
-		}
-		lists := lib.saved
-		if mine {
-			lists = lib.mine
-		}
-		canCreate := k.canCreate
-		if len(lists) == 0 && !canCreate {
-			return
-		}
-		ui.Row().Key(fmt.Sprint("lists-", mine)).Style(style.Align(style.Center), style.Margin(18, 4, 6, 6)).Children(func() {
-			b := ui.ButtonBase().Key("toggle").Style(
-				style.Grow(1), style.Height(26), style.Padding(0, 4, 0, 4), style.Gap(6),
-				style.Radius(6), style.Align(style.Center), style.Justify(style.Start),
-				style.Hover(style.Background(p.hover)),
-			).Role(ui.RoleDisclosure).Label(title).Expanded(func() bool { return !collapsed.Get() })
-			b.OnClick(func() {
-				collapsed.Set(!collapsed.Peek())
-			})
-			b.Children(func() {
-				ui.Text(title).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(p.faint), style.Grow(1))
-				ui.Icon(func() *ui.SVG {
-					if collapsed.Get() {
-						return iconForward
-					}
-					return iconDown
-				}).Style(style.Width(12), style.Height(12), style.TextColor(p.faint))
-			})
-			if canCreate {
-				iconButton(iconPlus, 13, p.faint, T("New Playlist")).Key("new-playlist").Style(style.Width(26), style.Height(26), style.Radius(6)).OnClick(func() {
-					a.newPlaylist(nil)
-				})
-			}
-		})
-		ui.Show(func() bool { return !collapsed.Get() }, func() {
-			for i := range lists {
-				pl := lists[i]
-				plCopy := pl
-				selected := ui.NewMemo(func() bool {
-					r := a.route.Get()
-					return r.page == pagePlaylist && r.id == plCopy.ID && !a.nowPlaying.Get()
-				})
-				b := ui.ButtonBase().Key(plCopy.ID).Style(
-					style.Height(34), style.Padding(0, 8, 0, 8), style.Gap(10), style.Radius(8),
-					style.Align(style.Center), style.Justify(style.Start),
-					style.Background(func() style.Color {
-						if selected.Get() {
-							return p.press
-						}
-						return style.Transparent
-					}),
-					style.Hover(style.Background(p.hover)),
-				).FocusRing(false).Label(plCopy.Name)
-				b.Children(func() {
-					a.cover(plCopy.ImageURL, 80, 22, 5)
-					ui.Text(plCopy.Name).Style(style.FontSize(13), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
-				})
-				switch {
-				case mine && plCopy.Fixed:
-				case mine && (lib.can("renamePlaylist") || lib.can("deletePlaylist")):
-					b.ContextMenu(func(m *ui.Menu) { a.playlistMenu(m, &plCopy) })
-				case !mine && lib.can("savePlaylist"):
-					b.ContextMenu(func(m *ui.Menu) {
-						m.Item(T("Remove from Saved")).OnClick(func() {
-							a.toggleSaved(plCopy)
-						})
-					})
-				}
-				b.OnClick(func() {
-					a.open(route{page: pagePlaylist, id: plCopy.ID})
-				})
-			}
 		})
 	})
 }

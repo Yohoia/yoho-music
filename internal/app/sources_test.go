@@ -27,10 +27,10 @@ func addOther(a *app) (*fakeSource, *library) {
 	return other, addFake(a, other)
 }
 
-// chooseSource chooses a source with the sidebar's switcher.
+// chooseSource chooses a source with the top-right avatar's source menu.
 func chooseSource(t *testing.T, tt *ui.Tester, name string) {
 	t.Helper()
-	if err := tt.Click("Plugin"); err != nil {
+	if err := tt.Click("Sources"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -40,35 +40,46 @@ func chooseSource(t *testing.T, tt *ui.Tester, name string) {
 	tt.Frame()
 }
 
-// The sidebar's switcher only shows once there's another source to choose.
+// The top-right avatar source menu lists installed sources as they are added.
 func TestSwitcherNeedsAnotherSource(t *testing.T) {
 	a := newTestApp()
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
-	if _, ok := tt.Find("Plugin"); ok {
-		t.Error("a switcher with nothing to switch to")
+	if err := tt.Click("Sources"); err != nil {
+		t.Fatal(err)
 	}
+	tt.Frame()
+	if _, ok := tt.Find("Other"); ok {
+		t.Error("unexpected second source before adding one")
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
 	addOther(a)
 	tt.Frame()
-	if _, ok := tt.Find("Plugin"); !ok {
-		t.Error("no switcher with two sources")
-	}
-}
-
-// The switcher's dropdown is driven by keys too: Escape closes it on the
-// source it was on, and Down then Enter switches to the next one.
-func TestSwitchSourceWithKeys(t *testing.T) {
-	a := newTestApp()
-	_, lib := addOther(a)
-	tt := ui.NewTester(a.view, 1200, 800)
-	tt.Frame()
-
-	if err := tt.Click("Plugin"); err != nil {
+	if err := tt.Click("Sources"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if _, ok := tt.Find("Other"); !ok {
-		t.Fatal("the dropdown didn't open")
+		t.Error("added source not listed in source menu")
+	}
+}
+
+// The source menu popover is driven by keys too: Escape closes it on the
+// source it was on, and Down then Enter switches to the next one.
+func TestSwitchSourceWithKeys(t *testing.T) {
+	a := newTestApp()
+	without(a, "signOut")
+	_, lib := addOther(a)
+	tt := ui.NewTester(a.view, 1200, 800)
+	tt.Frame()
+
+	if err := tt.Click("Sources"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if _, ok := tt.Find("Other"); !ok {
+		t.Fatal("the source menu didn't open")
 	}
 	tt.Key(0, ui.KeyDown)
 	tt.Key(0, ui.KeyEscape)
@@ -77,7 +88,9 @@ func TestSwitchSourceWithKeys(t *testing.T) {
 		t.Fatalf("Escape: open %v, active %q", ok, a.library.id)
 	}
 
-	tt.Key(0, ui.KeyDown)
+	if err := tt.Click("Sources"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
 	tt.Key(0, ui.KeyDown)
 	tt.Frame()
@@ -86,8 +99,8 @@ func TestSwitchSourceWithKeys(t *testing.T) {
 	if a.library != lib || a.settings.Source != "other" {
 		t.Fatalf("active %q, remembered %q", a.library.id, a.settings.Source)
 	}
-	if _, ok := tt.Find("fake"); ok {
-		t.Error("the dropdown stayed open")
+	if a.accountOpen.Peek() {
+		t.Error("the source menu stayed open")
 	}
 }
 
@@ -108,7 +121,7 @@ func TestSwitchSource(t *testing.T) {
 	}
 	a.mine = []music.Playlist{{ID: "10", Name: "My list", Mine: true}}
 	a.playlists["10"] = &music.Playlist{ID: "10", Name: "My list", Mine: true}
-	list := route{page: pagePlaylist, src: "fake", id: "10"}
+	list := route{page: pagePlaylists, src: "fake"}
 	a.open(list)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
@@ -119,23 +132,28 @@ func TestSwitchSource(t *testing.T) {
 	}
 	until(t, ch, func() bool { return len(lib.mine) > 0 && lib.home != nil })
 	tt.Frame()
-	if _, ok := tt.Find("Other's list"); !ok {
-		t.Errorf("no playlist of its in the sidebar: %q", tt.Texts())
-	}
-	if _, ok := tt.Find("My list"); ok {
-		t.Error("the other source's playlist stayed in the sidebar")
-	}
 	if _, ok := tt.Find("Other's album"); !ok {
 		t.Errorf("no Home of its: %q", tt.Texts())
 	}
+	if err := tt.Click("Playlists"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if _, ok := tt.Find("Other's list"); !ok {
+		t.Errorf("no playlist of its on Playlists page: %q", tt.Texts())
+	}
+	if _, ok := tt.Find("My list"); ok {
+		t.Error("the other source's playlist stayed on Playlists page")
+	}
 
+	tt.Key(0, ui.KeyBack)
 	tt.Key(0, ui.KeyBack)
 	tt.Frame()
 	if a.library != a.libs[0] || a.route.Get() != list || a.settings.Source != "fake" {
 		t.Fatalf("back: active %q on %+v, remembered %q", a.library.id, a.route.Get(), a.settings.Source)
 	}
 	if _, ok := tt.Find("My list"); !ok {
-		t.Error("its playlist didn't come back to the sidebar")
+		t.Error("its playlist didn't come back")
 	}
 }
 
@@ -172,7 +190,8 @@ func TestAnswerLandsInItsOwnLibrary(t *testing.T) {
 	tt.Frame()
 	wait(t, asked, "the playlist")
 
-	chooseSource(t, tt, "Other")
+	a.switchSource("other")
+	tt.Frame()
 	runPost(t, ch)
 	tt.Frame()
 	if first.playlists["7"] == nil || lib.playlists["7"] != nil {
@@ -240,7 +259,7 @@ func TestHiddenWithoutCapability(t *testing.T) {
 		{"podcasts", "shows", "Podcasts", nil},
 		{"saved albums", "savedAlbums", "Saved Albums", nil},
 		{"search", "search", "Search", nil},
-		{"new playlist", "createPlaylist", "New Playlist", nil},
+		{"new playlist", "createPlaylist", "New Playlist", page(route{page: pagePlaylists, src: "fake"})},
 		{"heart", "like", "Like", playing},
 		{"follow", "followArtist", "Follow", page(route{page: pageArtist, src: "fake", id: "12"})},
 		{"save playlist", "savePlaylist", "Save", page(route{page: pagePlaylist, src: "fake", id: "30"})},
@@ -308,8 +327,7 @@ func TestPlaylistMenuGoesWithoutCapability(t *testing.T) {
 		return items
 	}
 	a := editTestApp()
-	a.route.Set(route{page: pageHome, src: "fake"})
-	a.homeLoading = true
+	a.route.Set(route{page: pagePlaylists, src: "fake"})
 	tt := ui.NewTester(a.view, 1200, 800)
 	if items := menu(t, a, tt); len(items) < 2 {
 		t.Fatalf("the menu is %q", items)
@@ -635,8 +653,8 @@ func TestErrSetupSaysWhy(t *testing.T) {
 	}
 }
 
-// Sign in to X in the account row opens the dialog, whose Sign In calls the source,
-// and the account shows; Sign Out goes back.
+// Sign in to X in the source menu opens the dialog, whose Sign In calls the source,
+// and the account shows; Sign out goes back.
 func TestSignInAndOut(t *testing.T) {
 	asked := make(chan struct{}, 1)
 	signedOut := make(chan struct{}, 1)
@@ -650,6 +668,10 @@ func TestSignInAndOut(t *testing.T) {
 	f.signOut = func() error { signedOut <- struct{}{}; return nil }
 	a.homeLoading = true // for the dialog's Sign In to be the one that shows
 	tt := ui.NewTester(a.view, 1200, 800)
+	tt.Frame()
+	if err := tt.Click("Sources"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
 	if err := tt.Click("Sign in to fake"); err != nil {
 		t.Fatal(err)
@@ -667,18 +689,14 @@ func TestSignInAndOut(t *testing.T) {
 		t.Errorf("the dialog stayed: %+v", a.signIn)
 	}
 	settled(tt)
-	if _, ok := tt.Find("小明"); !ok {
-		t.Fatalf("no account in %q", tt.Texts())
-	}
-	if _, ok := tt.Find("Sign in to fake"); ok {
-		t.Error("still offers to sign in")
-	}
-
-	if err := tt.Click("小明"); err != nil {
+	if err := tt.Click("Sources"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("Sign Out"); err != nil {
+	if _, ok := tt.Find("Sign in to fake"); ok {
+		t.Error("still offers to sign in")
+	}
+	if err := tt.Click("Sign out of fake"); err != nil {
 		t.Fatal(err)
 	}
 	wait(t, signedOut, "signing out")
@@ -686,6 +704,10 @@ func TestSignInAndOut(t *testing.T) {
 	if a.account != nil {
 		t.Error("still signed in")
 	}
+	if err := tt.Click("Sources"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if _, ok := tt.Find("Sign in to fake"); !ok {
 		t.Errorf("doesn't offer to sign in again: %q", tt.Texts())
 	}
@@ -836,10 +858,10 @@ func TestSourceShowsAsItselfAtOnce(t *testing.T) {
 	check := func() {
 		t.Helper()
 		if _, ok := tt.Find("Daily"); !ok {
-			t.Error("its own page isn't in the sidebar")
+			t.Error("its own page isn't in the top bar")
 		}
-		if tt.HasText("Sign in to plugin") || tt.HasText("Settings") {
-			t.Error("the account's row says what isn't known yet")
+		if tt.HasText("Sign in to plugin") {
+			t.Error("the sign-in prompt shows before account state is known")
 		}
 	}
 	check()
@@ -849,8 +871,12 @@ func TestSourceShowsAsItselfAtOnce(t *testing.T) {
 	close(answer)
 	until(t, ch, func() bool { return a.account != nil })
 	tt.Frame()
-	if !tt.HasText("小明") {
-		t.Error("who's signed in doesn't show")
+	if err := tt.Click("Sources"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if _, ok := tt.Find("Sign out of plugin"); !ok {
+		t.Errorf("signed-in account action does not show in source menu: %q", tt.Texts())
 	}
 }
 

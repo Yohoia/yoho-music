@@ -354,24 +354,26 @@ func (a *app) showsPage() {
 		}
 		top, bottom := a.insets()
 		ui.ScrollView().Key(a.route.Peek()).TrackScroll(a.pageScroll).Style(
-			style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad),
+			style.Grow(1), style.Padding(top+pageGap, 0, bottom+48, 0),
 		).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
-			a.heading(a.builtinTitle("shows"), "")
-			if !lib.subscribedOnce {
-				a.playlistCardsSkeleton(a.pageShimmer(), a.columnsPeek(150)*2, 150, true)
-				return
-			}
-			if len(lib.subscribed) == 0 {
-				a.empty(T("Podcasts you subscribe to will show here"))
-				return
-			}
-			ui.Box().Style(
-				style.Dynamic(func() style.Attr { return style.Columns(style.Repeat(a.columns(150), style.Fr(1))) }),
-				style.GapX(20), style.GapY(28),
-			).Children(func() {
-				for i := range lib.subscribed {
-					a.showCard(&lib.subscribed[i])
+			paperWrap(func() {
+				a.heading(a.builtinTitle("shows"), "")
+				if !lib.subscribedOnce {
+					a.playlistCardsSkeleton(a.pageShimmer(), a.columnsPeek(150)*2, 150, true)
+					return
 				}
+				if len(lib.subscribed) == 0 {
+					a.empty(T("Podcasts you subscribe to will show here"))
+					return
+				}
+				ui.Box().Style(
+					style.Dynamic(func() style.Attr { return style.Columns(style.Repeat(a.columns(150), style.Fr(1))) }),
+					style.GapX(20), style.GapY(28),
+				).Children(func() {
+					for i := range lib.subscribed {
+						a.showCard(&lib.subscribed[i])
+					}
+				})
 			})
 		})
 	})

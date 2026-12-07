@@ -68,11 +68,12 @@ func TestOwnPlaylistNotSavable(t *testing.T) {
 	}
 }
 
-// Choosing Remove from Saved from a saved playlist's menu in the sidebar
+// Choosing Remove from Saved from a saved playlist's menu on the Playlists page
 // unsaves it, and its page, once loaded, no longer reads saved.
 func TestUnsavePlaylistFromSidebar(t *testing.T) {
 	calls := make(chan saveCall, 1)
 	a := editTestApp()
+	a.route.Set(route{page: pagePlaylists, src: "fake"})
 	fake(a).save = func(id string, save bool) error { calls <- saveCall{id, save}; return nil }
 	a.playlists["20"] = &music.Playlist{ID: "20", Name: "飙升榜", Saved: true}
 	tt := ui.NewTester(a.view, 1200, 800)

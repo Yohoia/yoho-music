@@ -23,7 +23,6 @@ func TestCoveredPageKeepsItsPlace(t *testing.T) {
 	for i := range 40 {
 		a.mine = append(a.mine, music.Playlist{ID: fmt.Sprint(100 + i), Name: fmt.Sprintf("歌单%d", i+1), Mine: true})
 	}
-	a.mineCollapsed.Set(true)
 	a.pl.Cue([]music.Track{{ID: "9999", Name: "一张相片"}})
 	tt := ui.NewTester(a.view, 1200, 800)
 
@@ -39,8 +38,8 @@ func TestCoveredPageKeepsItsPlace(t *testing.T) {
 		tt.Frame()
 		tt.Advance(time.Second)
 		tt.Frame()
-		if tt.HasText("Liked Songs") {
-			t.Errorf("%+v: the sidebar is built under Now Playing", r)
+		if _, ok := tt.Find("Liked Songs"); ok {
+			t.Errorf("%+v: the top bar is built under Now Playing", r)
 		}
 
 		a.nowPlaying.Set(false)

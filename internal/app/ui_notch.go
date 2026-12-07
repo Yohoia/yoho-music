@@ -591,7 +591,7 @@ func (n *notch) helloRow(helloAnim, openAnim *ui.Animated, wFn func() float32) {
 			ui.Text(title).Style(style.FontSize(13.5), style.FontWeight(700), style.SingleLine(true))
 			ui.Text(hint).Style(style.FontSize(11.5), style.TextColor(white.Alpha(0.55)), style.SingleLine(true))
 		})
-		b := ui.ButtonBase().Key("keep").Style(style.Padding(6, 14), style.Radius(999), style.Background(a.pal.accent)).FocusRing(false).Label(T("Turn On the Notch Player"))
+		b := ui.ButtonBase().Key("keep").Style(style.Padding(6, 14), style.Radius(999), style.Background(a.pal.accent), style.TextColor(a.pal.onAccent)).FocusRing(false).Label(T("Turn On the Notch Player"))
 		b.Children(func() { ui.Text(T("Turn On")).Style(style.FontSize(12.5), style.FontWeight(600)) })
 		b.OnClick(func() {
 			n.keep()
@@ -614,7 +614,7 @@ func (n *notch) idle(openAnim *ui.Animated, wFn func() float32) {
 			ui.LiveOpacity(func() float32 { return max(0, openAnim.Get()*1.4-0.4) }),
 		).Children(func() {
 			ui.Box().Style(style.Width(36), style.Height(36), style.Radius(10), style.Background(a.pal.accent), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-				ui.Icon(iconNote).Style(style.Width(18), style.Height(18), style.TextColor(white))
+				ui.Icon(iconNote).Style(style.Width(18), style.Height(18), style.TextColor(a.pal.onAccent))
 			})
 			ui.Column().Style(style.Grow(1), style.Gap(2)).Children(func() {
 				ui.Text(mygo.App.Name()).Style(style.FontSize(14), style.FontWeight(700))

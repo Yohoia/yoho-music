@@ -145,13 +145,16 @@ func (a *app) trackSkeleton(s shimmer, covers bool, header func()) {
 	sz := c.Size()
 	w := sz.Peek().Width
 	h := sz.Peek().Height
-	wide := w-sidebarWidth > 820
+	wide := paperContentWidth(w) > 740
 	top, bottom := a.insets()
 	ui.Column().Key("skeleton").Style(
 		style.Grow(1),
-		style.Padding(top+pageGap, pagePad-12, bottom+32, pagePad-12),
+		style.Dynamic(func() style.Attr {
+			pad := max(float32(12), paperMarginX(sz.Get().Width)-12)
+			return style.Padding(top+pageGap, pad, bottom+32, pad)
+		}),
 	).Children(func() {
-		header()
+		ui.Column().Style(style.Padding(0, 12, 0, 12)).Children(header)
 		for i := range max(8, int(h/54)) {
 			ui.Row().Key(i).Style(style.Height(54), style.NoShrink(true), style.Padding(0, 12, 0, 12), style.Gap(14), style.Align(style.Center)).Children(func() {
 				ui.Box().Style(style.Width(26), style.Align(style.Center), style.Justify(style.Center)).Children(func() { s.text(13, 1.3).Style(style.Width(12)) })

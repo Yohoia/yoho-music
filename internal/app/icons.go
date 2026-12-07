@@ -63,13 +63,15 @@ var iconThumbFill = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/s
 // navIcon is the icon a source names for an entry of the sidebar.
 func navIcon(name string) *ui.SVG {
 	switch name {
-	case "home":
-		return iconHome
+	case "home", "discover":
+		return iconCompass
 	case "album":
 		return iconAlbum
+	case "bookmark":
+		return iconBookmark
 	case "artist":
 		return iconUser
-	case "playlist":
+	case "playlist", "playlists":
 		return iconPlaylist
 	case "radio":
 		return iconRadio
@@ -79,6 +81,8 @@ func navIcon(name string) *ui.SVG {
 		return iconCharts
 	case "calendar":
 		return iconCalendar
+	case "clock", "history", "recent":
+		return iconClock
 	case "heart":
 		return iconHeart
 	case "search":
@@ -90,6 +94,10 @@ func navIcon(name string) *ui.SVG {
 }
 
 var (
+	iconCompass  = strokeIcon(`<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>`)
+	iconBookmark = strokeIcon(`<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>`)
+	iconStore    = strokeIcon(`<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/>`)
+	iconClock    = strokeIcon(`<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>`)
 	iconUpDown   = strokeIcon(`<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>`)
 	iconPlug     = strokeIcon(`<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/>`)
 	iconLaptop   = strokeIcon(`<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20M9 4v1.5a1.5 1.5 0 0 0 1.5 1.5h3A1.5 1.5 0 0 0 15 5.5V4"/>`)

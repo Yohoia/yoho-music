@@ -48,6 +48,7 @@ func (a *app) search(q string) {
 func (a *app) searchFor(r route) {
 	a.rememberSearch(r.query)
 	a.dismissSuggestions()
+	a.cancelQuickSearch()
 	if r == a.route.Peek() {
 		a.nowPlaying.Set(false)
 		a.loadSearch(r, true)

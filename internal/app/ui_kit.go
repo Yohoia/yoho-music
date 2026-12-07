@@ -1,7 +1,9 @@
 package app
 
 import (
+	_ "embed"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -10,52 +12,84 @@ import (
 	"yoho-music/internal/player"
 )
 
+//go:embed assets/YohoAvatar.png
+var yohoAvatarPNG []byte
+
+var (
+	yohoAvatarOnce sync.Once
+	yohoAvatarBmp  *ui.Bitmap
+)
+
+func yohoAvatar() *ui.Bitmap {
+	yohoAvatarOnce.Do(func() {
+		if bmp, err := ui.DecodeBitmap(yohoAvatarPNG); err == nil {
+			yohoAvatarBmp = bmp
+		}
+	})
+	return yohoAvatarBmp
+}
+
 // palette holds the app's colors, for the light and the dark appearance.
 type palette struct {
 	dark      bool
-	bg        style.Color // the content's background
-	sidebar   style.Color // under the sidebar where no material shows
+	bg        style.Color // primary paper surface
+	sidebar   style.Color // secondary neutral surface
+	chip      style.Color // subtle chip and active row tint
 	text      style.Color
 	muted     style.Color
 	faint     style.Color
-	hairline  style.Color
+	line      style.Color // paper divider
+	barLine   style.Color // floating bar and popover border
+	hairline  style.Color // thin structural divider
 	hover     style.Color
 	press     style.Color
 	accent    style.Color
 	onAccent  style.Color
+	button    style.Color // primary inverted button fill
+	onButton  style.Color // text and icon on primary button
 	cardShade style.Color
-	subtle    style.Color // hover.Over(bg), for secondary pill buttons
+	subtle    style.Color // secondary pill button fill
 }
 
 var lightPalette = palette{
 	bg:        style.Hex("#ffffff"),
-	sidebar:   style.Hex("#f4f4f6"),
-	text:      style.Hex("#1d1d1f"),
-	muted:     style.RGBA(60, 60, 67, 0.62),
-	faint:     style.RGBA(60, 60, 67, 0.32),
-	hairline:  style.RGBA(0, 0, 0, 0.07),
-	hover:     style.RGBA(0, 0, 0, 0.04),
-	press:     style.RGBA(0, 0, 0, 0.08),
-	accent:    style.Oklch(0.6, 0.21, 24),
+	sidebar:   style.Hex("#f5f5f7"),
+	chip:      style.Hex("#fafaf9"),
+	text:      style.Hex("#09090b"),
+	muted:     style.Hex("#71717a"),
+	faint:     style.Hex("#86868b"),
+	line:      style.Hex("#e4e4e7"),
+	barLine:   style.Hex("#ebebeb"),
+	hairline:  style.Hex("#e4e4e7"),
+	hover:     style.RGBA(9, 9, 11, 0.04),
+	press:     style.RGBA(9, 9, 11, 0.08),
+	accent:    style.Hex("#1d1d1f"),
 	onAccent:  style.Hex("#ffffff"),
-	cardShade: style.RGBA(0, 0, 0, 0.16),
-	subtle:    style.RGBA(0, 0, 0, 0.04).Over(style.Hex("#ffffff")),
+	button:    style.Hex("#27272a"),
+	onButton:  style.Hex("#ffffff"),
+	cardShade: style.RGBA(0, 0, 0, 0.14),
+	subtle:    style.Hex("#f5f5f7"),
 }
 
 var darkPalette = palette{
 	dark:      true,
-	bg:        style.Hex("#141416"),
-	sidebar:   style.Hex("#1c1c1f"),
-	text:      style.Hex("#f5f5f7"),
-	muted:     style.RGBA(235, 235, 245, 0.56),
-	faint:     style.RGBA(235, 235, 245, 0.3),
-	hairline:  style.RGBA(255, 255, 255, 0.07),
+	bg:        style.Hex("#151517"),
+	sidebar:   style.Hex("#1c1c20"),
+	chip:      style.Hex("#242427"),
+	text:      style.Hex("#f4f4f5"),
+	muted:     style.Hex("#b0b0b9"),
+	faint:     style.Hex("#71717a"),
+	line:      style.Hex("#343438"),
+	barLine:   style.Hex("#27272a"),
+	hairline:  style.Hex("#343438"),
 	hover:     style.RGBA(255, 255, 255, 0.06),
-	press:     style.RGBA(255, 255, 255, 0.1),
-	accent:    style.Oklch(0.66, 0.2, 22),
-	onAccent:  style.Hex("#ffffff"),
+	press:     style.RGBA(255, 255, 255, 0.11),
+	accent:    style.Hex("#f5f5f7"),
+	onAccent:  style.Hex("#18181b"),
+	button:    style.Hex("#ededf0"),
+	onButton:  style.Hex("#18181b"),
 	cardShade: style.RGBA(0, 0, 0, 0.45),
-	subtle:    style.RGBA(255, 255, 255, 0.06).Over(style.Hex("#141416")),
+	subtle:    style.Hex("#242427"),
 }
 
 // appPalette resolves to lightPalette or darkPalette at paint time, so styles
@@ -63,48 +97,63 @@ var darkPalette = palette{
 var appPalette = palette{
 	bg:        style.LightDark(lightPalette.bg, darkPalette.bg),
 	sidebar:   style.LightDark(lightPalette.sidebar, darkPalette.sidebar),
+	chip:      style.LightDark(lightPalette.chip, darkPalette.chip),
 	text:      style.LightDark(lightPalette.text, darkPalette.text),
 	muted:     style.LightDark(lightPalette.muted, darkPalette.muted),
 	faint:     style.LightDark(lightPalette.faint, darkPalette.faint),
+	line:      style.LightDark(lightPalette.line, darkPalette.line),
+	barLine:   style.LightDark(lightPalette.barLine, darkPalette.barLine),
 	hairline:  style.LightDark(lightPalette.hairline, darkPalette.hairline),
 	hover:     style.LightDark(lightPalette.hover, darkPalette.hover),
 	press:     style.LightDark(lightPalette.press, darkPalette.press),
 	accent:    style.LightDark(lightPalette.accent, darkPalette.accent),
-	onAccent:  style.Hex("#ffffff"),
+	onAccent:  style.LightDark(lightPalette.onAccent, darkPalette.onAccent),
+	button:    style.LightDark(lightPalette.button, darkPalette.button),
+	onButton:  style.LightDark(lightPalette.onButton, darkPalette.onButton),
 	cardShade: style.LightDark(lightPalette.cardShade, darkPalette.cardShade),
 	subtle:    style.LightDark(lightPalette.subtle, darkPalette.subtle),
 }
 
 var (
 	pillAccentHover = style.LightDark(
-		lightPalette.accent.Mix(style.RGB(255, 255, 255), 0.12),
-		darkPalette.accent.Mix(style.RGB(255, 255, 255), 0.12),
+		style.Hex("#27272a"),
+		style.Hex("#ffffff"),
+	)
+	pillButtonHover = style.LightDark(
+		style.Hex("#3f3f46"),
+		style.Hex("#ffffff"),
 	)
 	pillSubtleHover = style.LightDark(
-		lightPalette.subtle.Mix(style.RGB(255, 255, 255), 0.12),
-		darkPalette.subtle.Mix(style.RGB(255, 255, 255), 0.12),
+		style.Hex("#ebebee"),
+		style.Hex("#2e2e33"),
 	)
 )
 
-// useAccent makes the app's accent the theme's, with its hover and press: left
-// alone, those stay MyGo's blue, which primary buttons turned under the pointer.
-// They go darker in light mode; in dark mode hover goes lighter, as MyGo's do.
+// useAccent applies the achromatic ink/paper palette to a MyGo theme.
 func useAccent(t *ui.Theme, p palette) {
-	black, white := style.Hex("#000000"), style.Hex("#ffffff")
+	t.Background = p.bg
+	t.Surface = p.sidebar
+	t.Text = p.text
+	t.TextMuted = p.muted
+	t.Border = p.line
 	t.Accent, t.AccentText = p.accent, p.onAccent
-	t.AccentHover, t.AccentPressed = p.accent.MixOklab(black, 0.1), p.accent.MixOklab(black, 0.2)
+	t.Focus = p.accent
 	if p.dark {
-		t.AccentHover, t.AccentPressed = p.accent.MixOklab(white, 0.15), p.accent.MixOklab(black, 0.15)
+		t.AccentHover = style.Hex("#ffffff")
+		t.AccentPressed = style.Hex("#d4d4d8")
+	} else {
+		t.AccentHover = style.Hex("#27272a")
+		t.AccentPressed = style.Hex("#09090b")
 	}
 }
 
 func appThemes() (light, dark *ui.Theme) {
 	light = ui.LightTheme()
 	useAccent(light, lightPalette)
-	light.Selection = lightPalette.accent.Alpha(0.3)
+	light.Selection = lightPalette.accent.Alpha(0.18)
 	dark = ui.DarkTheme()
 	useAccent(dark, darkPalette)
-	dark.Selection = darkPalette.accent.Alpha(0.3)
+	dark.Selection = darkPalette.accent.Alpha(0.22)
 	return light, dark
 }
 
@@ -216,11 +265,47 @@ func pillHoverColor(bg style.Color) style.Color {
 	switch bg {
 	case appPalette.accent:
 		return pillAccentHover
+	case appPalette.button:
+		return pillButtonHover
 	case appPalette.subtle:
 		return pillSubtleHover
 	default:
 		return bg.Mix(style.RGB(255, 255, 255), 0.12)
 	}
+}
+
+// paperWidthPercent is the centered fluid width of the paper content column.
+const paperWidthPercent = 78
+
+// paperWrap centers content in a 78%-wide paper column matching the floating header.
+func paperWrap(children func()) ui.Element {
+	return ui.Column().Style(
+		style.Width(style.Percent(paperWidthPercent)),
+		style.AlignSelf(style.Center),
+	).Children(children)
+}
+
+// paperMarginX returns the horizontal margin outside the centered 78% paper column.
+func paperMarginX(winWidth float32) float32 {
+	if winWidth <= 0 {
+		return 0
+	}
+	return winWidth * (100 - paperWidthPercent) / 200
+}
+
+// dashedDivider draws a 1px horizontal dashed rule (4pt solid + 4pt gap).
+func dashedDivider(lineColor style.Color) ui.Element {
+	return ui.Box().Style(
+		style.Width(style.Fill),
+		style.Height(1),
+		style.Margin(8, 0),
+	).Draw(func(p *ui.Painter, r ui.Rect) {
+		c := p.Theme().Resolve(lineColor)
+		for x := r.X; x < r.X+r.W; x += 8 {
+			w := min(float32(4), r.X+r.W-x)
+			p.Fill(ui.Rect{X: x, Y: r.Y, W: w, H: 1}, c, 0)
+		}
+	})
 }
 
 // pillButton is a rounded button with an icon and a label.

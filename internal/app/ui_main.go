@@ -8,10 +8,65 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"yoho-music/internal/i18n"
+	"yoho-music/internal/local"
 	"yoho-music/internal/music"
 )
 
-const sidebarWidth = 232
+const (
+	// mainTitleBarHeight is the height of the hidden title bar drag strip on the main window.
+	mainTitleBarHeight = 36
+	// categoryHeaderHeight is the height of the progressive frosted header on category pages.
+	categoryHeaderHeight = 96
+	// detailHeaderHeight is the height of the progressive frosted header on detail pages.
+	detailHeaderHeight = 64
+	// detailBackSize is the diameter of the circular detail back button.
+	detailBackSize = 32
+	// playerBarHeight is the height of the player bar along the foot of the pages.
+	playerBarHeight = 84
+	// pageGap is the room between the floating header and page content.
+	pageGap = 12
+	// topBarHeight and topEdgePad are retained for Now Playing and the independent Settings window.
+	topBarHeight  = 40
+	topEdgePad    = 6
+	buttonsHeight = topBarHeight + topEdgePad
+)
+
+var (
+	headerBlurMask = &ui.LinearGradient{
+		Angle: 180,
+		From:  s.RGB(0, 0, 0),
+		To:    s.Transparent,
+		Start: 0.68,
+		End:   1.0,
+	}
+	headerFadeGradient = ui.LinearGradient{
+		Angle: 180,
+		Stops: []ui.GradientStop{
+			{Color: s.LightDark(s.RGBA(255, 255, 255, 0.88), s.RGBA(21, 21, 23, 0.88)), At: 0},
+			{Color: s.LightDark(s.RGBA(255, 255, 255, 0.74), s.RGBA(21, 21, 23, 0.74)), At: 0.66},
+			{Color: s.LightDark(s.RGBA(255, 255, 255, 0), s.RGBA(21, 21, 23, 0)), At: 1},
+		},
+	}
+	headerBtnTransition = ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 150 * time.Millisecond}, Colors: true, Pose: true})
+)
+
+func wordmarkFont() string {
+	if runtime.GOOS == "darwin" {
+		return "Snell Roundhand"
+	}
+	return "Georgia"
+}
+
+func sourceMenuName(lib *library) string {
+	if lib == nil {
+		return "Yoho Music"
+	}
+	if lib.id == local.ID {
+		return "Yoho Music"
+	}
+	return lib.name()
+}
 
 func (a *app) view() {
 	c := ui.Current()
@@ -32,21 +87,13 @@ func (a *app) view() {
 		a.wasBehind = !on
 	})
 
-	vib := c.Vibrancy()
-	c.Root().Style(s.Dynamic(func() s.Attr {
-		if vib.Get() {
-			return s.Background(s.Transparent)
-		}
-		return s.Attr{}
-	}))
-
 	// Mirror scroll edges from pageScroll so both UI and tests read them.
 	ui.Watch(func() [2]bool {
 		y := a.pageScroll.Y()
 		maxY := a.pageScroll.MaxY()
 		extra := float32(32)
 		switch a.route.Get().page {
-		case pageHome, pageShows, pageStations, pagePlugins:
+		case pageHome, pagePlaylists, pageShows, pageStations, pagePlugins:
 			extra = 48
 		}
 		return [2]bool{y > 0.5, maxY-y > extra+0.5}
@@ -75,17 +122,17 @@ func (a *app) view() {
 		a.syncWindows()
 	})
 
-	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
+	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(p.bg))
 	// Space plays and pauses wherever the focus is, as in Music, except while
-	// typing in the search box.
+	// typing in Spotlight search.
 	root.OnKey(func(ev ui.KeyEvent) bool {
-		if ev.Mods == 0 && ev.Key == ui.KeySpace && !a.searchBox.Focused() {
+		if ev.Mods == 0 && ev.Key == ui.KeySpace && !a.searchOpen.Peek() {
 			a.pl.TogglePlay()
 			return true
 		}
 		return false
 	})
-	ui.Show(func() bool { return !a.searchBox.Focused() }, func() {
+	ui.Show(func() bool { return !a.searchOpen.Get() }, func() {
 		ui.Shortcut(0, ui.KeySpace, a.pl.TogglePlay)
 	})
 
@@ -94,32 +141,17 @@ func (a *app) view() {
 	})
 
 	root.Children(func() {
-		page := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch))
-		page.Children(func() {
-			ui.Show(func() bool { return !npCovered.Get() }, func() {
-				side := ui.Column().Style(
-					s.Width(sidebarWidth),
-					s.Dynamic(func() s.Attr {
-						if !vib.Get() {
-							return s.Background(p.sidebar)
-						}
-						return s.Attr{}
-					}),
-				)
-				side.Children(func() { a.sidebar() })
-				// Keyed, so that a popover of the sidebar opening or closing
-				// keeps what the page and its bars hold, their edges' fades.
-				ui.Box().Key("main").Style(s.Grow(1), s.Background(p.bg)).Children(func() {
-					a.content()
-					// The bars float over the page, which scrolls under them:
-					// positioned, they paint over it.
-					a.pageTop()
-					a.playerBar()
-				})
+		ui.Show(func() bool { return !npCovered.Get() }, func() {
+			// Keyed so opening/closing popovers keeps page state and bottom edge transitions.
+			ui.Box().Key("main").Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(p.bg)).Children(func() {
+				a.content()
+				a.floatingHeader()
+				a.playerBar()
 			})
 		})
 		a.nowPlayingLayer(npOpen)
 	})
+	a.spotlightDialog()
 	a.signInDialog(a.pal)
 	a.installDialog(a.pal)
 	a.playlistNameDialog()
@@ -159,17 +191,28 @@ func (a *app) watchPlaybackClock() {
 	})
 }
 
+func (a *app) openSpotlight() {
+	if a.library == nil || !a.library.can("search") {
+		return
+	}
+	a.nowPlaying.Set(false)
+	a.accountOpen.Set(false)
+	a.searchOpen.Set(true)
+	ui.Flush()
+}
+
 func (a *app) shortcuts() {
-	// The side buttons of a mouse, the keys of keyboards that have them
-	// and swipes between pages, and the keys of Music.
+	// The side buttons of a mouse, keyboard back/forward, and Music shortcuts.
 	ui.Shortcut(0, ui.KeyBack, a.back)
 	ui.Shortcut(0, ui.KeyForward, a.goForward)
 	ui.Shortcut(ui.Cmd, ui.KeyBracketLeft, a.back)
 	ui.Shortcut(ui.Cmd, ui.KeyBracketRight, a.goForward)
-	ui.Shortcut(ui.Cmd, ui.KeyF, func() {
-		a.nowPlaying.Set(false)
-		ui.Flush()
-		a.searchBox.Focus()
+	ui.Shortcut(ui.Alt, ui.KeyLeft, a.back)
+	ui.Shortcut(ui.Alt, ui.KeyRight, a.goForward)
+	ui.Shortcut(ui.Cmd, ui.KeyK, a.openSpotlight)
+	ui.Shortcut(ui.Cmd, ui.KeyF, a.openSpotlight)
+	ui.Show(func() bool { return !a.searchOpen.Get() }, func() {
+		ui.Shortcut(0, ui.KeySlash, a.openSpotlight)
 	})
 	ui.Show(a.nowPlaying, func() {
 		ui.Shortcut(0, ui.KeyEscape, func() { a.nowPlaying.Set(false) })
@@ -237,6 +280,10 @@ func (a *app) load(r route) {
 	switch r.page {
 	case pageHome:
 		a.freshenHome()
+	case pagePlaylists:
+		if !lib.mineAt.IsZero() && time.Since(lib.mineAt) > listsFresh {
+			a.loadMine(lib)
+		}
 	case pagePlaylist:
 		a.loadPlaylist(lib, r.id, false)
 	case pageSearch:
@@ -291,6 +338,15 @@ func (a *app) back() {
 	a.show(r)
 }
 
+// detailBack goes back in history, or returns to Home when a detail page was opened directly.
+func (a *app) detailBack() {
+	if len(a.history) > 0 {
+		a.back()
+		return
+	}
+	a.open(route{page: pageHome, src: a.library.id})
+}
+
 // goForward goes to the page back left, as the forward button of a mouse
 // does.
 func (a *app) goForward() {
@@ -305,160 +361,69 @@ func (a *app) goForward() {
 	a.show(r)
 }
 
-func (a *app) sidebar() {
-	// Under the window buttons where they sit over the sidebar, as the
-	// traffic lights do; elsewhere, as close to the top as to the sides.
-	tb := ui.Current().TitleBar()
-	// Where nothing in it takes the press, the sidebar moves the window, as
-	// the title bar it reaches up into would.
-	ui.Column().Style(
-		s.Width(s.Fill), s.Height(s.Fill), s.Gap(4),
-		s.Dynamic(func() s.Attr {
-			top := float32(14)
-			if tb.Get().Left > 0 {
-				top = topBar() + 4
-			}
-			return s.Padding(top, 14, 14, 14)
-		}),
-	).DragWindow().Children(func() {
-		a.sourceSwitcher()
-		ui.Show(func() bool {
-			a.libsRev.Get()
-			lib := a.libSig.Get()
-			return lib != nil && lib.can("search")
-		}, func() {
-			a.searchField()
-		})
-
-		ui.ScrollView().Key("nav").TrackScroll(a.navScroll).Style(s.Grow(1), s.Margin(0, -6), s.Padding(0, 6), s.Gap(4)).Children(func() {
-			ui.Dynamic(func() {
-				a.libsRev.Get()
-				a.settingsRev.Get()
-				lib := a.libSig.Get()
-				if lib == nil {
-					return
-				}
-				for _, n := range a.sidebarItems() {
-					a.navItem(n.icon, n.label, n.route)
-				}
-			})
-			ui.Dynamic(func() {
-				lib := a.libSig.Get()
-				if lib == nil {
-					return
-				}
-				lib.pageRev.Get()
-				if lib.searched.query != "" && lib.searched.src == lib.id {
-					a.navItem(iconSearch, T("Search Results"), lib.searched)
-				}
-			})
-			ui.Show(func() bool {
-				a.libsRev.Get()
-				lib := a.libSig.Get()
-				return lib != nil && lib.can("playlists")
-			}, func() {
-				a.myPlaylists(T("My Playlists"), true, a.mineCollapsed)
-				a.myPlaylists(T("Saved Playlists"), false, a.savedCollapsed)
-			})
-		})
-
-		// The plugins others made are the app's, whichever source is active.
-		a.navItem(iconPlug, T("Plugins"), route{page: pagePlugins})
-		a.accountRow()
-	})
-}
-
-func (a *app) navItem(icon *ui.SVG, label string, r route) {
-	p := a.pal
-	selected := ui.NewMemo(func() bool {
-		cur := a.route.Get()
-		return cur.page == r.page && !a.nowPlaying.Get() && (r.page != pageBrowse || cur.id == r.id)
-	})
-	b := ui.ButtonBase().Key(label).Style(
-		s.Height(34), s.Padding(0, 10, 0, 10), s.Gap(10), s.Radius(8),
-		s.Align(s.Center), s.Justify(s.Start),
-		s.Background(func() s.Color {
-			if selected.Get() {
-				return p.press
-			}
-			return s.Transparent
-		}),
-		s.Hover(s.Background(p.hover)),
-		hoverColor120,
-	).FocusRing(false)
-	b.Children(func() {
-		ui.Icon(icon).Style(
-			s.Width(17), s.Height(17),
-			s.TextColor(func() s.Color {
-				if selected.Get() {
-					return p.accent
-				}
-				return p.text
-			}),
-		)
-		ui.Text(label).Style(s.FontSize(13.5), s.FontWeight(500), s.TextColor(p.text))
-	})
-	b.OnClick(func() {
-		a.open(r)
-	})
-}
-
-// clearSearch empties the field and forgets the search last shown, which
-// the sidebar goes back to; on its page, it goes Home.
+// clearSearch empties the search query and returns Home if on search results.
 func (a *app) clearSearch() {
 	a.searched = route{}
 	a.query.Set("")
 	bump(a.library.pageRev)
 	a.dismissSuggestions()
+	a.cancelQuickSearch()
 	if a.route.Peek().page == pageSearch && !a.nowPlaying.Peek() {
 		a.open(route{page: pageHome})
 	}
 }
 
-// playerBarHeight is the height of the player along the foot of the pages.
-const playerBarHeight = 84
-
-// pageGap is the room between the bar over a page and its content.
-const pageGap = 12
-
-// insets returns the room the bars over a page take at its top and its
-// bottom: pages pad their content by it, and scroll under the bars.
-func (a *app) insets() (top, bottom float32) {
-	top = topBar()
-	if runtime.GOOS == "darwin" {
-		// The edge reaches a little below the traffic lights' strip.
-		top += topEdgePad
+// isCategoryRoute reports whether r is one of the active source's top-bar category pages.
+func (a *app) isCategoryRoute(r route, lib *library) bool {
+	if r.page == pageHome {
+		return true
 	}
-	return top, playerBarHeight
+	if lib == nil {
+		return false
+	}
+	for _, item := range a.navItemsOf(lib) {
+		if item.route.page == r.page && (r.page != pageBrowse || item.route.id == r.id) {
+			return true
+		}
+	}
+	return false
 }
 
-// topEdgePad is the room the edge over a page leaves below the strip, on
-// macOS.
-const topEdgePad = 6
+// hasSubNav reports reactively whether the current page shows the category navigation top bar.
+func (a *app) hasSubNav() bool {
+	r := a.route.Get()
+	a.libsRev.Get()
+	a.settingsRev.Get()
+	lib := a.libSig.Get()
+	return a.isCategoryRoute(r, lib)
+}
 
-// buttonsHeight is the height of the window buttons off macOS, which fill
-// the edge over a page.
-const buttonsHeight = topBarHeight + topEdgePad
+// hasSubNavPeek reports without tracking signals whether the current page shows the category top bar.
+func (a *app) hasSubNavPeek() bool {
+	return a.isCategoryRoute(a.route.Peek(), a.library)
+}
 
-// topBar returns the height of the strip along the top of the window, as
-// tall as the window buttons and the room above and below them, which
-// what sits in it centers on.
+// insets returns the room the floating header and player bar take at a page's
+// top and bottom: pages pad their content by it and scroll under the bars.
+func (a *app) insets() (top, bottom float32) {
+	if a.hasSubNavPeek() {
+		return 88, playerBarHeight
+	}
+	return detailHeaderHeight, playerBarHeight
+}
+
+// topBar returns the height of the strip along the top of Now Playing and the
+// independent Settings window.
 func topBar() float32 {
 	c := ui.Current()
 	if runtime.GOOS != "darwin" {
-		// The whole edge, which the buttons fill: what sits in the strip
-		// centers on their glyphs.
 		return buttonsHeight
 	}
 	return max(c.TitleBar().Peek().Height, topBarHeight)
 }
 
-// topBarHeight is the least height of the strip along the top.
-const topBarHeight = 40
-
 // edgeShown returns an animated opacity for a scroll edge: fully while
-// content is under its bar or the pointer is over it, and none at rest, as
-// AppKit shows its edges.
+// content is under its bar or the pointer is over it, and none at rest.
 func edgeShown(under func() bool) *ui.Animated {
 	return ui.AnimateTo(func() float32 {
 		if under() {
@@ -468,50 +433,250 @@ func edgeShown(under func() bool) *ui.Animated {
 	}, ui.Animation{Duration: 180 * time.Millisecond})
 }
 
-// pageTop is the strip over the top of a page, frosting what scrolls under
-// it as macOS 26's hard scroll edge does: it drags the window, and holds
-// the back button once there is a page to go back to.
-func (a *app) pageTop() {
-	top, _ := a.insets()
-	hovered := ui.NewSignal(false)
-	shown := edgeShown(func() bool { return a.underTop.Get() || hovered.Get() })
-	ui.Box().Key("top-edge").Style(
-		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top),
-		ui.LiveOpacity(shown),
-	).DragWindow().
-		Material(glass.ScrollEdge{Hard: true, Background: a.pal.bg}).
-		OnHover(func(in bool) { hovered.Set(in) })
-	hasNav := ui.NewMemo(func() bool {
-		a.historyRev.Get()
-		return len(a.history) > 0 || len(a.forward) > 0
+// headerBackdrop paints the progressive frosted glass blur and fading paper tint
+// behind the floating top navigation or detail back button.
+func headerBackdrop(height func() float32) {
+	ui.Box().Key("header-backdrop").Style(
+		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
+		s.Height(height),
+	).PassThrough(true).Children(func() {
+		ui.Box().Style(
+			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+		).PassThrough(true).Material(glass.Blur{
+			Radius: 20,
+			Mask:   headerBlurMask,
+		})
+		ui.Box().Style(
+			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+			ui.GradientFill(headerFadeGradient),
+		).PassThrough(true)
 	})
-	hasBack := ui.NewMemo(func() bool {
-		a.historyRev.Get()
-		return len(a.history) > 0
+}
+
+// floatingHeader floats over the scrolling content with a progressive frosted backdrop:
+// category pages show the 96pt bar with wordmark, icon tabs, tools, and avatar;
+// detail pages show the compact 64pt bar with a 32pt circular bordered Back button.
+func (a *app) floatingHeader() {
+	hasNav := ui.NewMemo(a.hasSubNav)
+	ui.Box().Key("floating-header").Style(
+		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
+	).PassThrough(true).Children(func() {
+		headerBackdrop(func() float32 {
+			if hasNav.Get() {
+				return categoryHeaderHeight
+			}
+			return detailHeaderHeight
+		})
+		ui.Show(hasNav, func() {
+			a.categoryHeader()
+		})
+		ui.Show(func() bool { return !hasNav.Get() }, func() {
+			a.detailHeader()
+		})
 	})
-	hasForward := ui.NewMemo(func() bool {
-		a.historyRev.Get()
-		return len(a.forward) > 0
-	})
-	ui.Show(hasNav, func() {
-		ui.Row().Style(s.Position(s.Absolute), s.Top(0), s.Left(20), s.Height(topBar()), s.Align(s.Center)).Children(func() {
-			back := iconButton(iconBack, 18, a.pal.muted, T("Back")).
-				Key("back").
-				Disabled(func() bool { return !hasBack.Get() }).
-				Style(ui.LiveOpacity(func() float32 {
-					if !hasBack.Get() {
-						return 0.35
+}
+
+func (a *app) categoryHeader() {
+	c := ui.Current()
+	tb := c.TitleBar()
+	// Top window-drag strip clearing traffic lights on macOS and caption buttons elsewhere.
+	ui.Box().Key("title-drag").Style(
+		s.Width(s.Fill),
+		s.Height(func() float32 {
+			if runtime.GOOS != "darwin" {
+				return max(float32(32), tb.Get().Height)
+			}
+			return 32
+		}),
+	).DragWindow()
+	a.subNavBar()
+}
+
+func (a *app) subNavBar() {
+	p := a.pal
+	paperWrap(func() {
+		ui.Row().Key("sub-nav-bar").Style(
+			s.Width(s.Fill),
+			s.Align(s.Center),
+			s.Gap(12),
+			s.Padding(2, 0, 8, 0),
+		).Children(func() {
+			// Left: script Wordmark + library subtitle.
+			ui.Row().Style(s.Align(s.Baseline), s.Gap(10), s.Shrink(1), s.MinWidth(0)).Children(func() {
+				ui.Text(func() string {
+					return sourceMenuName(a.libSig.Get())
+				}).Style(
+					s.Font(wordmarkFont()),
+					s.FontSize(24),
+					s.FontWeight(400),
+					s.LetterSpacing(-0.3),
+					s.TextColor(p.text),
+					s.SingleLine(true),
+				)
+				ui.Dynamic(func() {
+					a.localRev.Get()
+					a.settingsRev.Get()
+					lib := a.libSig.Get()
+					if lib == nil || lib.id != local.ID {
+						return
 					}
-					return 1
-				}))
-			back.OnClick(func() {
-				a.back()
-			})
-			ui.Show(hasForward, func() {
-				iconButton(iconForward, 18, a.pal.muted, T("Forward")).Key("forward").OnClick(func() {
-					a.goForward()
+					sub := T("Local Music")
+					if a.local != nil {
+						if count := a.local.TrackCount(); count > 0 {
+							sub += " · " + i18n.Songs(count)
+						}
+					}
+					ui.Text(sub).Style(s.FontSize(12), s.FontWeight(400), s.TextColor(p.muted), s.SingleLine(true))
 				})
 			})
+
+			ui.Box().Style(s.Grow(1))
+
+			// Right: circular 30pt icon tabs + divider + Search, Plugins, Settings, Avatar.
+			ui.Row().Style(s.Align(s.Center), s.Gap(2), s.NoShrink(true)).Children(func() {
+				ui.Row().Style(s.Align(s.Center), s.Gap(4)).Children(func() {
+					ui.Dynamic(func() {
+						a.libsRev.Get()
+						a.settingsRev.Get()
+						lib := a.libSig.Get()
+						if lib == nil {
+							return
+						}
+						for _, item := range a.navItemsOf(lib) {
+							a.subNavIconButton(item)
+						}
+					})
+				})
+
+				ui.Box().Style(s.Width(1), s.Height(14), s.Background(p.line), s.Margin(0, 6))
+
+				ui.Row().Style(s.Align(s.Center), s.Gap(4)).Children(func() {
+					ui.Show(func() bool {
+						a.libsRev.Get()
+						lib := a.libSig.Get()
+						return lib != nil && lib.can("search")
+					}, func() {
+						a.headerActionButton(iconSearch, T("Search"), "search-trigger", a.searchOpen.Get, a.openSpotlight)
+					})
+					a.headerActionButton(iconStore, T("Plugins"), "nav-plugins", func() bool {
+						return a.route.Get().page == pagePlugins
+					}, func() {
+						a.open(route{page: pagePlugins})
+					})
+					a.headerActionButton(iconSettings, T("Settings"), "settings-trigger", nil, a.openSettings)
+					a.accountAvatarButton()
+				})
+			})
+		})
+	})
+}
+
+func (a *app) subNavIconButton(item navItem) {
+	p := a.pal
+	selected := ui.NewMemo(func() bool {
+		cur := a.route.Get()
+		return cur.page == item.route.page && !a.nowPlaying.Get() && (item.route.page != pageBrowse || cur.id == item.route.id)
+	})
+	b := ui.ButtonBase().Key(item.label).Style(
+		s.Width(30), s.Height(30), s.Radius(15),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Dynamic(func() s.Attr {
+			if selected.Get() {
+				return s.Of(s.Background(p.button), s.Hover(s.Background(p.button)))
+			}
+			return s.Of(s.Background(s.Transparent), s.Hover(s.Background(p.hover)))
+		}),
+		s.Pressed(s.Scale(0.94)),
+		headerBtnTransition,
+	).FocusRing(false).Label(item.label).Tooltip(item.label)
+	b.Children(func() {
+		ui.Icon(item.icon).Style(
+			s.Width(14), s.Height(14),
+			s.TextColor(func() s.Color {
+				if selected.Get() {
+					return p.onButton
+				}
+				return p.muted
+			}),
+		)
+	})
+	b.OnClick(func() {
+		a.open(item.route)
+	})
+}
+
+func (a *app) headerActionButton(icon *ui.SVG, label, key string, active func() bool, action func()) ui.Element {
+	p := a.pal
+	isActive := func() bool {
+		return active != nil && active()
+	}
+	b := ui.ButtonBase().Key(key).Style(
+		s.Width(32), s.Height(32), s.Radius(16),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Background(func() s.Color {
+			if isActive() {
+				return p.press
+			}
+			return s.Transparent
+		}),
+		s.Hover(s.Background(p.hover)),
+		s.Pressed(s.Scale(0.94)),
+		headerBtnTransition,
+	).FocusRing(false).Label(label).Tooltip(label)
+	b.Children(func() {
+		ui.Icon(icon).Style(
+			s.Width(15), s.Height(15),
+			s.TextColor(func() s.Color {
+				if isActive() {
+					return p.text
+				}
+				return p.muted
+			}),
+		)
+	})
+	b.OnClick(action)
+	return b
+}
+
+func (a *app) detailHeader() {
+	c := ui.Current()
+	sz := c.Size()
+	tb := c.TitleBar()
+	p := a.pal
+	paperWrap(func() {
+		ui.Row().Key("detail-header").Style(
+			s.Width(s.Fill),
+			s.Height(60),
+			s.Align(s.Center),
+			s.Dynamic(func() s.Attr {
+				if runtime.GOOS != "darwin" {
+					return s.Attr{}
+				}
+				leftInset := tb.Get().Left
+				margin := paperMarginX(sz.Get().Width)
+				clearance := max(float32(84), leftInset+12)
+				// In narrow windows the 78% column can reach under macOS traffic lights.
+				if margin < clearance && (leftInset > 0 || sz.Get().Width > 0) {
+					if tb.Get().Left > 0 || (tb.Get().Height == 0 && margin < 84) {
+						return s.PaddingTop(24)
+					}
+				}
+				return s.Attr{}
+			}),
+		).DragWindow().Children(func() {
+			back := ui.ButtonBase().Key("back").Style(
+				s.Width(detailBackSize), s.Height(detailBackSize), s.Radius(detailBackSize/2),
+				s.Align(s.Center), s.Justify(s.Center),
+				s.Background(p.sidebar),
+				s.BorderWidth(1), s.BorderColor(p.barLine),
+				s.Hover(s.Background(p.hover)),
+				s.Pressed(s.Scale(0.94)),
+				headerBtnTransition,
+			).FocusRing(false).Label(T("Back")).Tooltip(T("Back"))
+			back.Children(func() {
+				ui.Icon(iconBack).Style(s.Width(14), s.Height(14), s.TextColor(p.muted))
+			})
+			back.OnClick(a.detailBack)
 		})
 	})
 }
@@ -526,6 +691,8 @@ func (a *app) content() {
 		switch r.page {
 		case pageHome:
 			a.homePage()
+		case pagePlaylists:
+			a.playlistsPage()
 		case pagePlaylist:
 			a.playlistPage()
 		case pageSearch:
@@ -551,6 +718,99 @@ func (a *app) content() {
 		case pagePlugins:
 			a.pluginsPage()
 		}
+	})
+}
+
+// playlistsPage displays the listener's created and saved playlists in the centered paper column,
+// preserving playlist creation, rename/delete, and remove-from-saved actions without a sidebar.
+func (a *app) playlistsPage() {
+	p := a.pal
+	lib := a.library
+	top, bottom := a.insets()
+	type playlistsKey struct {
+		lib          *library
+		mineRev      int
+		canCreate    bool
+		hasMineMenu  bool
+		hasSavedMenu bool
+	}
+	pk := ui.NewMemo(func() playlistsKey {
+		a.libsRev.Get()
+		return playlistsKey{
+			lib:          lib,
+			mineRev:      lib.mineRev.Get(),
+			canCreate:    lib.can("createPlaylist"),
+			hasMineMenu:  lib.can("renamePlaylist") || lib.can("deletePlaylist"),
+			hasSavedMenu: lib.can("savePlaylist"),
+		}
+	})
+	ui.ScrollView().Key(a.route.Peek()).TrackScroll(a.pageScroll).Style(
+		s.Grow(1),
+		s.Padding(top+pageGap, 0, bottom+48, 0),
+	).ScrollbarInsets(s.Pad(top, 0, bottom, 0)).Children(func() {
+		paperWrap(func() {
+			ui.DynamicOn(pk.Get, func(k playlistsKey) {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Margin(0, 0, 18, 0)).Children(func() {
+					ui.Text(a.builtinTitle("playlists")).Style(s.FontSize(28), s.FontWeight(700), s.LetterSpacing(-0.5), s.Grow(1))
+					if k.canCreate {
+						pillButton(iconPlus, T("New Playlist"), p.subtle, p.text).Key("new-playlist").OnClick(func() {
+							a.newPlaylist(nil)
+						})
+					}
+				})
+				if len(lib.mine) == 0 && len(lib.saved) == 0 {
+					a.empty(T("Nothing here yet"))
+					return
+				}
+				if len(lib.mine) > 0 {
+					ui.Text(T("My Playlists")).Style(s.FontSize(15), s.FontWeight(600), s.TextColor(p.text), s.Margin(0, 0, 14, 0))
+					ui.Box().Style(
+						s.Dynamic(func() s.Attr { return s.Columns(s.Repeat(a.columns(168), s.Fr(1))) }),
+						s.GapX(20), s.GapY(28),
+					).Children(func() {
+						for i := range lib.mine {
+							pl := lib.mine[i]
+							card := a.coverCard(pl.Name, pl.ImageURL, playlistLine(&pl), func() {
+								a.loadPlaylist(lib, pl.ID, true)
+							}, func() {
+								a.open(route{page: pagePlaylist, id: pl.ID})
+							}).Key(pl.ID)
+							if !pl.Fixed && k.hasMineMenu {
+								plCopy := pl
+								card.ContextMenu(func(m *ui.Menu) { a.playlistMenu(m, &plCopy) })
+							}
+						}
+					})
+				}
+				if len(lib.mine) > 0 && len(lib.saved) > 0 {
+					dashedDivider(p.line).Style(s.Margin(24, 0, 20, 0))
+				}
+				if len(lib.saved) > 0 {
+					ui.Text(T("Saved Playlists")).Style(s.FontSize(15), s.FontWeight(600), s.TextColor(p.text), s.Margin(0, 0, 14, 0))
+					ui.Box().Style(
+						s.Dynamic(func() s.Attr { return s.Columns(s.Repeat(a.columns(168), s.Fr(1))) }),
+						s.GapX(20), s.GapY(28),
+					).Children(func() {
+						for i := range lib.saved {
+							pl := lib.saved[i]
+							card := a.coverCard(pl.Name, pl.ImageURL, playlistLine(&pl), func() {
+								a.loadPlaylist(lib, pl.ID, true)
+							}, func() {
+								a.open(route{page: pagePlaylist, id: pl.ID})
+							}).Key(pl.ID)
+							if k.hasSavedMenu {
+								plCopy := pl
+								card.ContextMenu(func(m *ui.Menu) {
+									m.Item(T("Remove from Saved")).OnClick(func() {
+										a.toggleSaved(plCopy)
+									})
+								})
+							}
+						}
+					})
+				}
+			})
+		})
 	})
 }
 
@@ -598,7 +858,7 @@ func (a *app) remedy() {
 const homeFresh = time.Hour
 
 // loadHome loads what the Home of a source shows: its own page if it makes one
-// up, else what it played lately, the playlists being the sidebar's.
+// up, else what it played lately.
 func (a *app) loadHome(lib *library) {
 	lib.homeLoading, lib.homeErr = true, ""
 	bump(lib.homeRev)
@@ -640,9 +900,7 @@ func (a *app) freshenHome() {
 }
 
 // listsFresh is how long the listener's playlists and liked songs, as last
-// loaded, are taken to be what the source has. They change elsewhere too, in
-// its own apps and on its website: opened again after it, or as the window
-// comes back to the front, they are asked for anew.
+// loaded, are taken to be what the source has.
 const listsFresh = 30 * time.Second
 
 // loadPlaylist loads a playlist's page, and plays it once it has, if thenPlay.
@@ -748,50 +1006,68 @@ func firstPlayable(tracks []music.Track) int {
 	return 0
 }
 
-// sidebarItem is an entry of the sidebar.
-type sidebarItem struct {
+// navItem is an entry in the floating top navigation bar.
+type navItem struct {
 	icon  *ui.SVG
 	label string
 	route route
 }
 
-// builtinPages are the app's pages a source's sidebar can have, each with what
-// it needs the source to do, and how it's called and looks by default.
+// builtinPages are the app's pages a source's top navigation can have, each with
+// what it needs the source to do, and how it's called and looks by default.
 var builtinPages = map[string]struct {
 	page  pageKind
 	needs string
 	label string
 	icon  func() *ui.SVG
 }{
-	"home":        {pageHome, "", "Home", func() *ui.SVG { return iconHome }},
+	"home":        {pageHome, "", "Home", func() *ui.SVG { return iconCompass }},
+	"playlists":   {pagePlaylists, "playlists", "Playlists", func() *ui.SVG { return iconPlaylist }},
 	"liked":       {pageLiked, "liked", "Liked Songs", func() *ui.SVG { return iconHeart }},
-	"savedAlbums": {pageSavedAlbums, "savedAlbums", "Saved Albums", func() *ui.SVG { return iconAlbum }},
+	"savedAlbums": {pageSavedAlbums, "savedAlbums", "Saved Albums", func() *ui.SVG { return iconBookmark }},
 	"stations":    {pageStations, "stations", "Radio", func() *ui.SVG { return iconRadio }},
 	"shows":       {pageShows, "shows", "Podcasts", func() *ui.SVG { return iconPodcast }},
 }
 
-// sidebarItems is what the source's Navigation says the sidebar has, or else an
-// entry for each of the app's pages it can do.
-func (a *app) sidebarItems() []sidebarItem {
-	var items []sidebarItem
-	nav := a.src.Info().Navigation
-	if len(nav) == 0 {
-		for _, name := range []string{"home", "liked", "savedAlbums", "stations", "shows"} {
+// navItems returns the top-bar navigation entries for the active source.
+func (a *app) navItems() []navItem {
+	return a.navItemsOf(a.library)
+}
+
+// navItemsOf returns the top-bar navigation entries for lib: its Navigation in
+// order, or the default set of pages it supports, ensuring Playlists remains
+// reachable whenever the source supports playlists.
+func (a *app) navItemsOf(lib *library) []navItem {
+	if lib == nil {
+		return nil
+	}
+	var items []navItem
+	nav := lib.src.Info().Navigation
+	custom := len(nav) > 0
+	if !custom {
+		for _, name := range []string{"home", "playlists", "liked", "savedAlbums", "stations", "shows"} {
 			nav = append(nav, music.NavItem{Builtin: name})
 		}
 	}
+	hasPlaylists := false
 	for _, n := range nav {
 		if n.Builtin == "" {
-			if a.can("browse") {
-				items = append(items, sidebarItem{navIcon(n.Icon), n.Title, route{page: pageBrowse, id: n.Page}})
+			if lib.can("browse") {
+				items = append(items, navItem{navIcon(n.Icon), n.Title, route{page: pageBrowse, id: n.Page}})
+				if n.Page == "playlists-hub" || n.Page == "playlists" {
+					hasPlaylists = true
+				}
 			}
 			continue
 		}
 		b, ok := builtinPages[n.Builtin]
-		if !ok || b.needs != "" && !a.can(b.needs) {
+		if !ok || b.needs != "" && !lib.can(b.needs) {
 			continue
 		}
-		item := sidebarItem{b.icon(), n.Title, route{page: b.page}}
+		if n.Builtin == "playlists" {
+			hasPlaylists = true
+		}
+		item := navItem{b.icon(), n.Title, route{page: b.page}}
 		if item.label == "" {
 			item.label = T(b.label)
 		}
@@ -799,6 +1075,10 @@ func (a *app) sidebarItems() []sidebarItem {
 			item.icon = navIcon(n.Icon)
 		}
 		items = append(items, item)
+	}
+	if custom && !hasPlaylists && lib.can("playlists") {
+		b := builtinPages["playlists"]
+		items = append(items, navItem{b.icon(), T(b.label), route{page: b.page}})
 	}
 	return items
 }
@@ -812,91 +1092,4 @@ func (a *app) builtinTitle(name string) string {
 		}
 	}
 	return T(builtinPages[name].label)
-}
-
-// sourceSwitcher chooses the active source, once there is another. It takes no
-// room of its own: beside the window buttons where they sit over the sidebar, in
-// the strip they leave empty, and elsewhere just a line of text atop it. It
-// drops down a list of the sources, in the colors of the account menu, with a
-// check by the active one.
-func (a *app) sourceSwitcher() {
-	tb := ui.Current().TitleBar()
-	hasMany := ui.NewMemo(func() bool {
-		a.libsRev.Get()
-		return len(a.libs) >= 2
-	})
-	ui.Show(hasMany, func() {
-		p := a.pal
-		const height = 24
-		chosen := ui.NewSignal(a.library.id)
-		open := ui.NewSignal(false)
-		ui.Watch(a.libSig.Get, func(lib, _ *library) {
-			if lib != nil {
-				chosen.Set(lib.id)
-			}
-		})
-		sel := ui.SelectBaseOpen(chosen, open)
-		sel.Trigger.Key("source").Style(
-			s.Height(height), s.Padding(0, 7, 0, 7), s.Gap(4), s.Radius(7), s.Align(s.Center),
-			s.Dynamic(func() s.Attr {
-				if left := tb.Get().Left; left > 0 {
-					return s.Of(s.Position(s.Absolute), s.Top((topBar()-height)/2), s.Left(left+12), s.MaxWidth(sidebarWidth-left-22))
-				}
-				return s.Of(s.AlignSelf(s.Start), s.Margin(0, 0, 4, -7), s.MaxWidth(sidebarWidth-28))
-			}),
-			s.Background(func() s.Color {
-				if open.Get() {
-					return p.hover
-				}
-				return s.Transparent
-			}),
-			s.TextColor(func() s.Color {
-				if open.Get() {
-					return p.text
-				}
-				return p.muted
-			}),
-			s.Hover(s.Background(p.hover), s.TextColor(p.text)),
-		).FocusRing(false).Label(T("Plugin")).Children(func() {
-			ui.Text(func() string {
-				if lib := a.libSig.Get(); lib != nil {
-					return lib.name()
-				}
-				return ""
-			}).Style(s.FontSize(12.5), s.FontWeight(600), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
-			ui.Icon(iconUpDown).Style(s.Width(11), s.Height(11), s.TextColor(p.faint))
-		})
-		sel.Popup(func(panel ui.Element) {
-			panel.Style(
-				s.Margin(6, 0, 0, 0), s.Padding(5), s.Gap(1), s.MinWidth(180), s.MaxWidth(sidebarWidth+60),
-				s.Radius(12), s.Background(popColors.fill), s.BorderWidth(0.5), s.BorderColor(popColors.edge),
-				s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: -4, Color: s.RGBA(0, 0, 0, 0.2)}),
-			)
-			ui.Dynamic(func() {
-				a.libsRev.Get()
-				for _, lib := range a.libs {
-					lib := lib
-					name := lib.name()
-					sel.Item(lib.id).Label(name).Style(
-						s.Height(30), s.Padding(0, 8, 0, 8), s.Gap(8), s.Radius(7), s.Align(s.Center),
-						s.Focused(s.Background(p.press)),
-					).Children(func() {
-						ui.Icon(iconCheck).Style(
-							s.Width(14), s.Height(14), s.TextColor(p.text), s.NoShrink(true),
-							ui.LiveOpacity(func() float32 {
-								if a.libSig.Get() == lib {
-									return 1
-								}
-								return 0
-							}),
-						)
-						ui.Text(name).Style(s.FontSize(13), s.TextColor(p.text), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
-					})
-				}
-			})
-		})
-		sel.Trigger.OnChange(func() {
-			a.switchSource(chosen.Peek())
-		})
-	})
 }

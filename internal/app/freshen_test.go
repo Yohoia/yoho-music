@@ -25,7 +25,7 @@ func TestReopenedPlaylistLoadsAnew(t *testing.T) {
 			song("3", "新歌", "某人"),
 		}}, nil
 	}
-	a.route.Set(route{page: pageHome, src: "fake"})
+	a.route.Set(route{page: pagePlaylists, src: "fake"})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 
@@ -48,15 +48,11 @@ func TestReopenedPlaylistLoadsAnew(t *testing.T) {
 	}
 
 	// Opened again at once, it isn't asked for again.
-	if err := tt.Click("睡前"); err != nil {
-		t.Fatal(err)
-	}
+	a.open(route{page: pagePlaylist, src: "fake", id: "11"})
 	tt.Frame()
 	<-asked
 	until(t, ch, func() bool { return a.playlists["11"] != nil })
-	if err := tt.Click("通勤"); err != nil {
-		t.Fatal(err)
-	}
+	a.open(route{page: pagePlaylist, src: "fake", id: "10"})
 	tt.Frame()
 	select {
 	case id := <-asked:
@@ -88,11 +84,13 @@ func TestRefocusLoadsPlaylistsAnew(t *testing.T) {
 	tt.SetWindowActive(true)
 	runPosts(ch)
 	tt.Frame()
-	if _, ok := tt.Find("网站上新建"); !ok {
-		t.Error("the playlist made elsewhere didn't show in the sidebar")
-	}
 	if _, ok := tt.Find("新歌"); !ok {
 		t.Error("the playlist showing didn't load anew")
+	}
+	a.open(route{page: pagePlaylists, src: "fake"})
+	tt.Frame()
+	if _, ok := tt.Find("网站上新建"); !ok {
+		t.Error("the playlist made elsewhere didn't show on Playlists page")
 	}
 }
 

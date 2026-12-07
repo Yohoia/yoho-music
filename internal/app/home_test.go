@@ -204,13 +204,13 @@ func TestNavigationIsTheSidebar(t *testing.T) {
 	without(a, "savedAlbums")
 	got := func() []string {
 		var labels []string
-		for _, item := range a.sidebarItems() {
+		for _, item := range a.navItems() {
 			labels = append(labels, item.label)
 		}
 		return labels
 	}
-	if labels := strings.Join(got(), ","); labels != "Top Songs,My FM,Home" {
-		t.Fatalf("sidebar: %s", labels)
+	if labels := strings.Join(got(), ","); labels != "Top Songs,My FM,Home,Playlists" {
+		t.Fatalf("top nav: %s", labels)
 	}
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
@@ -224,8 +224,8 @@ func TestNavigationIsTheSidebar(t *testing.T) {
 		t.Error("an entry the source didn't list")
 	}
 	f.info.Navigation = nil
-	if labels := strings.Join(got(), ","); labels != "Home,Liked Songs,Radio,Podcasts" {
-		t.Fatalf("default sidebar: %s", labels)
+	if labels := strings.Join(got(), ","); labels != "Home,Playlists,Liked Songs,Radio,Podcasts" {
+		t.Fatalf("default top nav: %s", labels)
 	}
 }
 
@@ -240,7 +240,6 @@ func TestHomeFallsBackToRecentAndPlaylists(t *testing.T) {
 	a.loadHome(a.library)
 	a.loadMine(a.library)
 	until(t, ch, func() bool { return len(a.recent) > 0 && len(a.mine) > 0 })
-	a.mineCollapsed.Set(true) // for the card to be the one thing showing it
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	if err := tt.Click("一"); err != nil {
@@ -270,7 +269,6 @@ func TestHomeWaitsForTheSourcesOwn(t *testing.T) {
 		return &music.Browse{Sections: []music.Section{{Title: "推荐歌单", Playlists: []music.Playlist{{ID: "20", Name: "夜跑"}}}}}, nil
 	}
 	fake(a).playlists = func() ([]music.Playlist, error) { return []music.Playlist{{ID: "10", Name: "通勤", Mine: true}}, nil }
-	a.mineCollapsed.Set(true) // for the sidebar not to list it either
 	a.loadHome(a.library)
 	a.loadMine(a.library)
 	until(t, ch, func() bool { return len(a.mine) > 0 })

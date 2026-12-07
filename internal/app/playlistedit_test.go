@@ -97,11 +97,11 @@ func TestNoRemovingFromSavedPlaylist(t *testing.T) {
 	}
 }
 
-// The sidebar's plus asks for a name, and Enter makes the playlist so
-// named.
+// New Playlist on the Playlists page asks for a name, and Enter makes the playlist so named.
 func TestCreatePlaylist(t *testing.T) {
 	names := make(chan string, 1)
 	a := editTestApp()
+	a.route.Set(route{page: pagePlaylists, src: "fake"})
 	fake(a).create = func(name string) (*music.Playlist, error) {
 		names <- name
 		return &music.Playlist{ID: "12", Name: name}, nil
@@ -154,15 +154,14 @@ func TestCreatePlaylistForSong(t *testing.T) {
 	}
 }
 
-// Renaming a playlist from the sidebar's menu shows its new name at once,
+// Renaming a playlist from its menu on the Playlists page shows its new name at once,
 // and asks the source to rename it.
 func TestRenamePlaylist(t *testing.T) {
 	type rename struct{ id, name string }
 	calls := make(chan rename, 1)
 	a := editTestApp()
 	fake(a).rename = func(id, name string) error { calls <- rename{id, name}; return nil }
-	a.route.Set(route{page: pageHome, src: "fake"})
-	a.homeLoading = true
+	a.route.Set(route{page: pagePlaylists, src: "fake"})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	if err := tt.RightClick("睡前"); err != nil {
@@ -233,8 +232,7 @@ func TestDeletePlaylist(t *testing.T) {
 func TestCancelDeletingPlaylist(t *testing.T) {
 	a := editTestApp()
 	fake(a).remove = func(string) error { t.Error("deleted the playlist"); return nil }
-	a.route.Set(route{page: pageHome, src: "fake"})
-	a.homeLoading = true
+	a.route.Set(route{page: pagePlaylists, src: "fake"})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	if err := tt.RightClick("睡前"); err != nil {
@@ -430,11 +428,13 @@ func TestFixedPlaylist(t *testing.T) {
 		t.Error("offered to add the song to the fixed playlist")
 	}
 	tt.Frame()
+	a.route.Set(route{page: pagePlaylists, src: "fake"})
+	tt.Frame()
 	if err := tt.RightClick("我喜欢的音乐"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.ChooseMenuItem("Delete Playlist…"); err == nil {
-		t.Error("the sidebar offered to delete the fixed playlist")
+		t.Error("the Playlists page offered to delete the fixed playlist")
 	}
 	tt.Frame()
 	a.route.Set(route{page: pagePlaylist, src: "fake", id: "5"})

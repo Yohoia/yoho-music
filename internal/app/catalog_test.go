@@ -148,67 +148,47 @@ func TestSearchLoadsMore(t *testing.T) {
 	}
 }
 
-// A search before, from the empty field's popup, searches again, clicked
-// or chosen with the arrows; it was lost when its option was keyed anew.
+// A search before, from the empty Spotlight modal, searches again when clicked.
 func TestSearchHistoryChoice(t *testing.T) {
-	for _, keys := range []bool{false, true} {
-		a := newTestApp()
-		asked := fakeSearch(a)
-		a.settings.SearchHistory = []string{"迷星叫", "壱雫空"}
-		tt := ui.NewTester(a.view, 1200, 800)
-		tt.Frame()
-		if err := tt.Click("Search"); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
-		if keys {
-			tt.Key(0, ui.KeyDown)
-			tt.Key(0, ui.KeyDown)
-			tt.Key(0, ui.KeyEnter)
-		} else if err := tt.Click("壱雫空"); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
-		if got := wait(t, asked, "the search"); got.query != "壱雫空" || a.query.Peek() != "壱雫空" {
-			t.Fatalf("keys %v: searched %+v, field %q", keys, got, a.query.Peek())
-		}
-		if !slices.Equal(a.settings.SearchHistory, []string{"壱雫空", "迷星叫"}) {
-			t.Errorf("keys %v: history %q", keys, a.settings.SearchHistory)
-		}
+	a := newTestApp()
+	asked := fakeSearch(a)
+	a.settings.SearchHistory = []string{"迷星叫", "壱雫空"}
+	tt := ui.NewTester(a.view, 1200, 800)
+	tt.Frame()
+	if err := tt.Click("Search"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("壱雫空"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := wait(t, asked, "the search"); got.query != "壱雫空" || a.query.Peek() != "壱雫空" {
+		t.Fatalf("searched %+v, field %q", got, a.query.Peek())
+	}
+	if !slices.Equal(a.settings.SearchHistory, []string{"壱雫空", "迷星叫"}) {
+		t.Errorf("history %q", a.settings.SearchHistory)
 	}
 }
 
-// A click anywhere on the sidebar's search field focuses it: only the text
-// in the middle took the click, not the icon, the padding or the edges.
+// Opening Spotlight via the top-bar search button focuses the search input immediately.
 func TestSearchFieldClickFocuses(t *testing.T) {
-	for _, at := range []struct {
-		name   string
-		dx, dy float32 // from the field's center
-	}{
-		{"icon", -(sidebarWidth-28)/2 + 12, 0},
-		{"end", (sidebarWidth-28)/2 - 4, 0},
-		{"top", 0, -13},
-		{"bottom", 0, 13},
-	} {
-		a := newTestApp()
-		tt := ui.NewTester(a.view, 1200, 800)
-		tt.Frame()
-		r, ok := tt.Find("Search")
-		if !ok {
-			t.Fatal("no search field")
-		}
-		tt.ClickAt(ui.Point{X: sidebarWidth/2 + at.dx, Y: r.Y + r.H/2 + at.dy})
-		tt.Frame()
-		tt.Type("迷星叫")
-		tt.Frame()
-		if a.query.Peek() != "迷星叫" {
-			t.Errorf("a click on the field's %s left it unfocused", at.name)
-		}
+	a := newTestApp()
+	tt := ui.NewTester(a.view, 1200, 800)
+	tt.Frame()
+	if err := tt.Click("Search"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Type("迷星叫")
+	tt.Frame()
+	if a.query.Peek() != "迷星叫" {
+		t.Errorf("clicking Search left the Spotlight input unfocused: query=%q", a.query.Peek())
 	}
 }
 
-// The × in the search field empties it and takes Search Results out of the
-// sidebar, leaving the results' page for Home, but not another page.
+// The × in Spotlight empties the search query and leaves the results page for Home,
+// without leaving another page.
 func TestClearSearch(t *testing.T) {
 	for _, onPage := range []bool{true, false} {
 		a := newTestApp()
@@ -216,6 +196,7 @@ func TestClearSearch(t *testing.T) {
 		tt := ui.NewTester(a.view, 1200, 800)
 		tt.Frame()
 		tt.Click("Search")
+		tt.Frame()
 		tt.Type("迷星叫")
 		tt.Key(0, ui.KeyEnter)
 		tt.Frame()
@@ -223,13 +204,14 @@ func TestClearSearch(t *testing.T) {
 			a.open(route{page: pageLiked})
 		}
 		before := a.route.Peek()
+		tt.Key(ui.Cmd, ui.KeyK)
 		tt.Frame()
 		if err := tt.Click("Clear Search"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if tt.HasText("Search Results") || a.query.Peek() != "" {
-			t.Errorf("on page %v: the results stay in the sidebar, field %q", onPage, a.query.Peek())
+		if a.query.Peek() != "" {
+			t.Errorf("on page %v: field %q", onPage, a.query.Peek())
 		}
 		want := before
 		if onPage {
@@ -297,7 +279,7 @@ func TestSearchPopupFrames(t *testing.T) {
 			tt.Frame()
 			img := tt.Image()
 			s := float32(img.Bounds().Dx()) / 1000
-			crop := image.Rect(0, 0, int((sidebarWidth+80)*s), int(300*s))
+			crop := image.Rect(int(200*s), int(50*s), int(800*s), int(480*s))
 			out := image.NewRGBA(image.Rect(0, 0, crop.Dx(), crop.Dy()))
 			draw.Draw(out, out.Bounds(), img, crop.Min, draw.Src)
 			name := fmt.Sprintf("search-dark%v-typed%v.png", dark, typed)
@@ -316,12 +298,13 @@ func TestSuggestionSearches(t *testing.T) {
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	tt.Click("Search")
+	tt.Frame()
 	tt.Type("迷跡")
 	tt.Frame()
 	if q := wait(t, asked, "suggestions"); q != "迷跡" {
 		t.Fatalf("suggestions for %q", q)
 	}
-	runPost(t, ch)
+	until(t, ch, func() bool { return len(a.suggestions.items) > 0 })
 	tt.Frame()
 	if err := tt.Click("迷跡波 Live"); err != nil {
 		t.Fatal(err)

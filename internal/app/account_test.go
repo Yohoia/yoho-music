@@ -12,7 +12,7 @@ import (
 	"yoho-music/internal/music"
 )
 
-// Clicking the account row drops its menu, which takes the focus so the
+// Clicking the top-right avatar drops the source menu, which takes focus so
 // arrows walk its items, and Escape or a second click puts it away.
 func TestAccountMenu(t *testing.T) {
 	a := newTestApp()
@@ -20,20 +20,20 @@ func TestAccountMenu(t *testing.T) {
 	tt := ui.NewTester(a.view, 1000, 700)
 	tt.Frame()
 
-	if err := tt.Click("小明"); err != nil {
+	if err := tt.Click("Sources"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.accountOpen.Peek() || !tt.HasText("Sign Out") {
+	if !a.accountOpen.Peek() || !tt.HasText("fake") {
 		t.Fatalf("menu not open: %v", a.accountOpen.Peek())
 	}
-	if !tt.Focused("Settings…") {
-		t.Fatal("the first item has no focus")
+	if !tt.Focused("fake") {
+		t.Fatal("the first source item has no focus")
 	}
 	tt.Key(0, ui.KeyDown)
 	tt.Frame()
-	if !tt.Focused("Sign Out") {
-		t.Fatal("Down did not move to signing out")
+	if !tt.Focused("Sign out of fake") {
+		t.Fatal("Down did not move to sign out")
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
@@ -41,17 +41,17 @@ func TestAccountMenu(t *testing.T) {
 		t.Fatal("Escape left the menu open")
 	}
 
-	tt.Click("小明")
+	tt.Click("Sources")
 	tt.Frame()
-	tt.Click("小明")
+	tt.Click("Sources")
 	tt.Frame()
 	if a.accountOpen.Peek() {
 		t.Fatal("a second click left the menu open")
 	}
 }
 
-// My Page in the account menu opens the listener's own page at the source,
-// and loads it anew each time, as what they follow changes on other pages.
+// My Page in the source/account menu opens the listener's own page at the
+// source, and loads it anew each time, as what they follow changes on other pages.
 func TestAccountMyPage(t *testing.T) {
 	a := newTestApp()
 	ch := posts(a)
@@ -65,11 +65,8 @@ func TestAccountMyPage(t *testing.T) {
 	tt := ui.NewTester(a.view, 1000, 700)
 	tt.Frame()
 
-	tt.Click("小明")
+	tt.Click("Sources")
 	tt.Frame()
-	if !tt.Focused("My Page") {
-		t.Fatal("My Page isn't first in the menu")
-	}
 	if err := tt.Click("My Page"); err != nil {
 		t.Fatal(err)
 	}
@@ -85,14 +82,14 @@ func TestAccountMyPage(t *testing.T) {
 
 	a.open(route{page: pageHome})
 	tt.Frame()
-	tt.Click("小明")
+	tt.Click("Sources")
 	tt.Frame()
 	tt.Click("My Page")
 	wait(t, asked, "the page again")
 }
 
-// With MM_FRAMES set, saves the foot of the sidebar with the account menu
-// open, light and dark.
+// With MM_FRAMES set, saves the top-right header with the source menu open,
+// light and dark.
 func TestAccountMenuFrames(t *testing.T) {
 	dir := os.Getenv("MM_FRAMES")
 	if dir == "" {
@@ -104,12 +101,12 @@ func TestAccountMenuFrames(t *testing.T) {
 		tt := ui.NewTester(a.view, 1000, 600)
 		tt.SetDark(dark)
 		tt.Frame()
-		tt.Click("小明")
+		tt.Click("Sources")
 		tt.Advance(time.Second)
 		tt.Frame()
 		img := tt.Image()
 		s := float32(img.Bounds().Dx()) / 1000
-		crop := image.Rect(0, int(400*s), int((sidebarWidth+20)*s), img.Bounds().Dy())
+		crop := image.Rect(int(620*s), 0, img.Bounds().Dx(), int(320*s))
 		out := image.NewRGBA(image.Rect(0, 0, crop.Dx(), crop.Dy()))
 		draw.Draw(out, out.Bounds(), img, crop.Min, draw.Src)
 		name := "account-light.png"

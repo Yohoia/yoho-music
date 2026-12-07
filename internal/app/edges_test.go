@@ -18,7 +18,6 @@ func longHome(a *app) {
 	for i := range 40 {
 		a.mine = append(a.mine, music.Playlist{ID: fmt.Sprint(i + 1), Name: "歌单", Mine: true})
 	}
-	a.mineCollapsed.Set(true)
 }
 
 // The edges over a page show while content is under them: at the foot of a
@@ -73,14 +72,14 @@ func TestAccountMenuKeepsPlayerEdge(t *testing.T) {
 	bar := func() *image.RGBA {
 		img := tt.Image()
 		s := float32(img.Bounds().Dx()) / 1000
-		r := image.Rect(int((sidebarWidth+60)*s), int((700-playerBarHeight)*s), img.Bounds().Dx(), img.Bounds().Dy())
+		r := image.Rect(int(60*s), int((700-playerBarHeight)*s), img.Bounds().Dx(), img.Bounds().Dy())
 		out := image.NewRGBA(image.Rect(0, 0, r.Dx(), r.Dy()))
 		draw.Draw(out, out.Bounds(), img, r.Min, draw.Src)
 		return out
 	}
 	want := bar()
 	for _, step := range []string{"open", "close"} {
-		if err := tt.Click("小明"); err != nil {
+		if err := tt.Click("Sources"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
