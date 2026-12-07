@@ -40,10 +40,10 @@ const version = "2.0.1"
 // release is the tag of the app's release the files are uploaded to.
 const release = "sherpa-onnx-" + version
 
-// repo is the upstream MyGo Music repository, whose sherpa-onnx prerelease
+// repo is the Yoho Music repository, whose sherpa-onnx prerelease
 // internal/speech downloads these libraries from. A fork that ships its own,
 // signed by its own Developer ID, changes this and internal/speech/natives.go.
-const repo = "egoist/mygo-music"
+const repo = "Yohoia/yoho-music"
 
 // An archive of sherpa-onnx's release, and the libraries the app takes
 // from it, the C API's first.

@@ -29,11 +29,11 @@ The app's macOS signing identity and its update signing key belong to the fork's
 
 ## Podcast captions
 
-Episodes are written down on the device as they play, with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) and Qwen3-ASR, which the app downloads when the listener asks for them. The sherpa-onnx libraries come from the upstream MyGo Music repository's `sherpa-onnx-<version>` prerelease, which only changes with that version: that release's binaries are kept, not republished by this fork.
+Episodes are written down on the device as they play, with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) and Qwen3-ASR, which the app downloads when the listener asks for them. The sherpa-onnx libraries come from Yoho Music's own `sherpa-onnx-<version>` prerelease, which only changes with that version: it mirrors the binaries upstream MyGo Music publishes for that version, unchanged.
 
 ```bash
 go run ./scripts/sherpa -sign "Developer ID Application: …"
-gh release create sherpa-onnx-2.0.1 --repo egoist/mygo-music --prerelease --latest=false build/sherpa/*
+gh release create sherpa-onnx-2.0.1 --repo Yohoia/yoho-music --prerelease --latest=false build/sherpa/*
 ```
 
 A fork that ships its own libraries packs and signs them the same way, points `internal/speech/natives.go` at its own release, and signs them with the certificate its app's hardened runtime trusts.
