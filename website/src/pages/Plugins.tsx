@@ -100,12 +100,7 @@ function PluginCard(props: { plugin: Plugin }) {
           </a>
         </div>
         <span class="plugin-stars" aria-label={t(`${p().stars} stars`, `${p().stars} 个星标`)}>
-          <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="m12 2.8 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"
-              fill="currentColor"
-            />
-          </svg>
+          <Icon name="star" size={13} />
           {count(p().stars)}
         </span>
       </div>

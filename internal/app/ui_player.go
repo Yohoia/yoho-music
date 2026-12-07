@@ -527,7 +527,12 @@ func (a *app) transportDyn(color, dim style.Color, on func() style.Color, size f
 	pl := a.pl
 	ui.Row().Style(style.Gap(size*0.5), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 		iconButtonDyn(
-			func() *ui.SVG { return iconShuffle },
+			func() *ui.SVG {
+				if a.ps.shuffle.Get() {
+					return iconShuffle
+				}
+				return iconShuffleOutline
+			},
 			size*0.62,
 			func() style.Color {
 				if a.ps.shuffle.Get() {
@@ -550,10 +555,14 @@ func (a *app) transportDyn(color, dim style.Color, on func() style.Color, size f
 		})
 		iconButtonDyn(
 			func() *ui.SVG {
-				if a.ps.repeat.Get() == player.RepeatOne {
+				switch a.ps.repeat.Get() {
+				case player.RepeatOne:
 					return iconRepeat1
+				case player.RepeatAll:
+					return iconRepeat
+				default:
+					return iconRepeatOutline
 				}
-				return iconRepeat
 			},
 			size*0.62,
 			func() style.Color {
@@ -569,22 +578,34 @@ func (a *app) transportDyn(color, dim style.Color, on func() style.Color, size f
 	})
 }
 
-// playbarBtn builds a 30x30 circular dark-glass icon button on the Playbar.
-func playbarBtn(key string, icon func() *ui.SVG, size float32, tint func() style.Color, label string, action func()) ui.Element {
-	b := ui.ButtonBase().Key(key).Style(
+// playbarButton builds the 30x30 dark-glass button shared by the Playbar controls.
+func playbarButton(key string, tint func() style.Color, label string, action func()) ui.Element {
+	return ui.ButtonBase().Key(key).Style(
 		style.Width(30), style.Height(30), style.Radius(15),
 		style.Align(style.Center), style.Justify(style.Center),
 		style.TextColor(tint),
 		style.Background(style.Transparent),
 		style.Hover(style.Background(white.Alpha(0.10))),
-		style.Pressed(style.Scale(0.88)),
-		playbarBtnTransition,
-	).FocusRing(false).Label(label)
-	b.Children(func() {
+		iconButtonFeedback(playbarBtnTransition, 0.88),
+	).FocusRing(false).Label(label).OnClick(action)
+}
+
+func playbarBtn(key string, icon func() *ui.SVG, size float32, tint func() style.Color, label string, action func()) {
+	playbarButton(key, tint, label, action).Children(func() {
 		ui.Icon(icon).Style(style.Width(size), style.Height(size))
 	})
-	b.OnClick(action)
-	return b
+}
+
+func playbarIconBtn(key string, icon *ui.SVG, size float32, tint func() style.Color, label string, action func()) {
+	b := playbarButton(key, tint, label, action)
+	pose := buttonIconPose(b, icon)
+	b.Children(func() { ui.Icon(icon).Style(style.Width(size), style.Height(size), pose) })
+}
+
+func (a *app) playbarPlayBtn(key string, size float32) {
+	playbarButton(key, func() style.Color { return white }, T("Play/Pause"), a.pl.TogglePlay).Children(func() {
+		playPause(a.ps.playing.Get, size)
+	})
 }
 
 // playbarTrackInfo renders the rotating 44pt circular cover and title/album
@@ -959,30 +980,34 @@ func (a *app) playbarControls(tr *music.Track) {
 		if tr != nil {
 			a.likeButtonTinted(tr, 14.5, white.Alpha(0.68), likeHeartDark).Key("bar-like").Style(style.NoShrink(true))
 		}
-		playbarBtn("prev", func() *ui.SVG { return iconPrev }, 15.5, whiteFn, T("Previous"), pl.Prev)
-		playbarBtn("play", func() *ui.SVG {
-			if a.ps.playing.Get() {
-				return iconPause
-			}
-			return iconPlay
-		}, 15.5, whiteFn, T("Play/Pause"), pl.TogglePlay)
-		playbarBtn("next", func() *ui.SVG { return iconNext }, 15.5, func() style.Color {
+		playbarIconBtn("prev", iconPrev, 15.5, whiteFn, T("Previous"), pl.Prev)
+		a.playbarPlayBtn("play", 15.5)
+		playbarIconBtn("next", iconNext, 15.5, func() style.Color {
 			if hasNext() {
 				return white
 			}
 			return style.Hex("#7a7a80")
 		}, T("Next"), pl.Next)
-		playbarBtn("shuffle", func() *ui.SVG { return iconShuffle }, 14.5, func() style.Color {
+		playbarBtn("shuffle", func() *ui.SVG {
+			if a.ps.shuffle.Get() {
+				return iconShuffle
+			}
+			return iconShuffleOutline
+		}, 14.5, func() style.Color {
 			if a.ps.shuffle.Get() {
 				return white
 			}
 			return style.Hex("#8e8e93")
 		}, T("Shuffle"), pl.ToggleShuffle)
 		playbarBtn("repeat", func() *ui.SVG {
-			if a.ps.repeat.Get() == player.RepeatOne {
+			switch a.ps.repeat.Get() {
+			case player.RepeatOne:
 				return iconRepeat1
+			case player.RepeatAll:
+				return iconRepeat
+			default:
+				return iconRepeatOutline
 			}
-			return iconRepeat
 		}, 14.5, func() style.Color {
 			if a.ps.repeat.Get() != player.RepeatOff {
 				return white
@@ -990,8 +1015,14 @@ func (a *app) playbarControls(tr *music.Track) {
 			return style.Hex("#8e8e93")
 		}, T("Repeat"), pl.CycleRepeat)
 		if tr != nil && tr.ShowID != "" {
-			playbarBtn("bar-episode", func() *ui.SVG { return iconLyrics }, 15, func() style.Color {
-				if a.nowPlaying.Get() && a.npPane.Get() == paneShow {
+			selected := func() bool { return a.nowPlaying.Get() && a.npPane.Get() == paneShow }
+			playbarBtn("bar-episode", func() *ui.SVG {
+				if selected() {
+					return iconLyrics
+				}
+				return iconLyricsOutline
+			}, 15, func() style.Color {
+				if selected() {
 					return white
 				}
 				return style.Hex("#d4d4d8")
@@ -1002,8 +1033,14 @@ func (a *app) playbarControls(tr *music.Track) {
 				}
 			})
 		}
-		playbarBtn("bar-queue", func() *ui.SVG { return iconQueue }, 15.5, func() style.Color {
-			if a.nowPlaying.Get() && a.npPane.Get() == paneQueue {
+		queueSelected := func() bool { return a.nowPlaying.Get() && a.npPane.Get() == paneQueue }
+		playbarBtn("bar-queue", func() *ui.SVG {
+			if queueSelected() {
+				return iconQueue
+			}
+			return iconQueueOutline
+		}, 15.5, func() style.Color {
+			if queueSelected() {
 				return white
 			}
 			return style.Hex("#d4d4d8")
@@ -1014,7 +1051,7 @@ func (a *app) playbarControls(tr *music.Track) {
 			}
 		})
 		a.volumeButton(white)
-		playbarBtn("playbar-collapse", func() *ui.SVG { return iconMinimize2 }, 14, func() style.Color {
+		playbarIconBtn("playbar-collapse", iconMinimize2, 14, func() style.Color {
 			return style.Hex("#b4b4ba")
 		}, T("Collapse Playbar"), func() {
 			a.volumeOpen.Set(false)
@@ -1058,14 +1095,9 @@ func (a *app) playbarCompactRight(npCovered *ui.Memo[bool], expanded *ui.Signal[
 			}
 		})
 
-		playbarBtn("compact-play", func() *ui.SVG {
-			if a.ps.playing.Get() {
-				return iconPause
-			}
-			return iconPlay
-		}, 15, func() style.Color { return white }, T("Play/Pause"), pl.TogglePlay)
+		a.playbarPlayBtn("compact-play", 15)
 
-		playbarBtn("playbar-expand", func() *ui.SVG { return iconMaximize2 }, 14.5, func() style.Color {
+		playbarIconBtn("playbar-expand", iconMaximize2, 14.5, func() style.Color {
 			return style.Hex("#b4b4ba")
 		}, T("Expand Playbar"), func() {
 			a.playbarExpanded.Set(true)
@@ -1157,14 +1189,13 @@ func (a *app) playerBar(npCovered *ui.Memo[bool]) {
 				style.Height(50), style.Padding(0, 28), style.Radius(25),
 				style.Align(style.Center), style.Justify(style.Center), style.Gap(8),
 				style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 22, Color: playbarSurfaceShadow}),
-				style.Hover(style.Scale(1.03)),
-				style.Pressed(style.Scale(0.96)),
-				playbarAddTransition,
+				withIconMotion(style.Hover(style.Scale(1.03)), style.Pressed(style.Scale(0.96)), playbarAddTransition),
 			).Material(glass.Blur{Radius: 24}).Draw(func(p *ui.Painter, r ui.Rect) {
 				paintFrostedCapsule(p, r, 25, playbarSurfaceFill, playbarSurfaceBorder, 0.09, 0.01)
 			}).FocusRing(false).Label(T("Add a Music Folder"))
+			pose := buttonIconPose(addPill, iconPlus)
 			addPill.Children(func() {
-				ui.Icon(iconPlus).Style(style.Width(16), style.Height(16), style.TextColor(white))
+				ui.Icon(iconPlus).Style(style.Width(16), style.Height(16), style.TextColor(white), pose)
 				ui.Text(T("Add")).Style(style.FontSize(14.5), style.FontWeight(600), style.TextColor(white), style.SingleLine(true))
 			})
 			addPill.OnClick(a.addMusicFolder)
@@ -1280,14 +1311,13 @@ func (a *app) playerBar(npCovered *ui.Memo[bool]) {
 							style.Radius(playbarPillRadius),
 							style.Align(style.Center), style.Justify(style.Center),
 							style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 26, Color: playbarSurfaceShadow}),
-							style.Hover(style.Scale(1.05)),
-							style.Pressed(style.Scale(0.94)),
-							playbarAddTransition,
+							withIconMotion(style.Hover(style.Scale(1.05)), style.Pressed(style.Scale(0.94)), playbarAddTransition),
 						).Material(glass.Blur{Radius: 24}).Draw(func(p *ui.Painter, r ui.Rect) {
 							paintFrostedCapsule(p, r, playbarPillRadius, playbarSurfaceFill, playbarSurfaceBorder, 0.09, 0.01)
 						}).FocusRing(false).Label(T("Add a Music Folder"))
+						pose := buttonIconPose(addCircle, iconPlus)
 						addCircle.Children(func() {
-							ui.Icon(iconPlus).Style(style.Width(21), style.Height(21), style.TextColor(white))
+							ui.Icon(iconPlus).Style(style.Width(21), style.Height(21), style.TextColor(white), pose)
 						})
 						addCircle.OnClick(a.addMusicFolder)
 					})

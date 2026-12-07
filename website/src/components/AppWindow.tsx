@@ -86,7 +86,7 @@ export function AppWindow() {
           </div>
           <span class="win-source">
             {t('Local Files', '本地文件')}
-            <Icon name="down" size={12} stroke={2.2} />
+            <Icon name="down" size={12} />
           </span>
         </div>
         <div class="win-search">

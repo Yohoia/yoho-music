@@ -175,7 +175,8 @@ var (
 // marks under the pointer and which gives a little as it is pressed.
 func iconButton(icon *ui.SVG, size float32, color style.Color, label string) ui.Element {
 	b := roundButton(size, color, label)
-	b.Children(func() { ui.Icon(icon).Style(style.Width(size), style.Height(size)) })
+	pose := buttonIconPose(b, icon)
+	b.Children(func() { ui.Icon(icon).Style(style.Width(size), style.Height(size), pose) })
 	return b
 }
 
@@ -212,7 +213,7 @@ func playPause(playing func() bool, size float32) {
 			return 1
 		}
 		return 0
-	}, ui.Animation{Spring: ui.SpringOptions{Duration: 340 * time.Millisecond, Bounce: 0.3}})
+	}, ui.Animation{Spring: ui.SpringOptions{Duration: 240 * time.Millisecond, Bounce: 0.18}})
 	ui.Box().Style(style.Width(size), style.Height(size)).Children(func() {
 		ui.Icon(iconPlay).Style(
 			style.Position(style.Absolute), style.Top(0), style.Left(0),
@@ -225,7 +226,7 @@ func playPause(playing func() bool, size float32) {
 				return min(shown, 1)
 			}),
 			ui.LivePose(func() style.Transform {
-				sc := 0.4 + 0.6*(1-v.Get())
+				sc := 1 - 0.16*v.Get()
 				return style.Transform{Scale: sc}
 			}),
 		)
@@ -240,7 +241,7 @@ func playPause(playing func() bool, size float32) {
 				return min(shown, 1)
 			}),
 			ui.LivePose(func() style.Transform {
-				sc := 0.4 + 0.6*v.Get()
+				sc := 0.84 + 0.16*v.Get()
 				return style.Transform{Scale: sc}
 			}),
 		)
@@ -256,8 +257,7 @@ func roundButton(size float32, color style.Color, label string) ui.Element {
 		style.TextColor(color),
 		style.Background(style.Transparent),
 		style.Hover(style.Background(style.RGBA(128, 128, 128, 0.14))),
-		style.Pressed(style.Scale(0.88)),
-		roundBtnTransition,
+		iconButtonFeedback(roundBtnTransition, 0.88),
 	).Label(label)
 }
 
@@ -335,12 +335,12 @@ func pillButton(icon *ui.SVG, label string, bg, fg style.Color) ui.Element {
 		style.Radius(999), style.Align(style.Center),
 		style.TextColor(fg), style.Background(bg),
 		style.Hover(style.Background(pillHoverColor(bg))),
-		style.Pressed(style.Scale(0.96)),
-		pillBtnTransition,
+		iconButtonFeedback(pillBtnTransition, 0.96),
 	)
+	pose := buttonIconPose(b, icon)
 	b.Children(func() {
 		if icon != nil {
-			ui.Icon(icon).Style(style.Width(14), style.Height(14))
+			ui.Icon(icon).Style(style.Width(14), style.Height(14), pose)
 		}
 		ui.Text(label).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true))
 	})

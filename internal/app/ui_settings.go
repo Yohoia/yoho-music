@@ -679,9 +679,7 @@ func (a *app) settingsSections(p palette) []settingsSection {
 					func(v bool) { setUpdateDownloads(v); bump(a.updaterRev) })
 			})
 			row(Tf("Current Version %s", mygo.App.Version()), "", func() {
-				ui.Button(T("Check for Updates")).Key("check-updates").OnClick(func() {
-					checkForUpdates()
-				})
+				refreshButton(T("Check for Updates"), checkForUpdates).Key("check-updates")
 			})
 		})
 	}
