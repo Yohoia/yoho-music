@@ -193,10 +193,21 @@ func (a *app) likeCurrent() {
 	}
 }
 
+var (
+	likeHeartColor = s.LightDark(s.Hex("#e5484d"), s.Hex("#ff4d6d"))
+	likeHeartDark  = s.Hex("#ff4d6d")
+)
+
 // likeButton is a heart that likes tr: filled in red once liked. Liking
 // pops it in on a spring while a ring swells around it and confetti flies
 // out; unliking lets it give a little. A source that has no likes shows none.
 func (a *app) likeButton(tr *music.Track, size float32, color s.Color) ui.Element {
+	return a.likeButtonTinted(tr, size, color, likeHeartColor)
+}
+
+// likeButtonTinted is likeButton with an explicit color for the liked state
+// (used on dark surfaces such as the frosted Playbar, Now Playing, and Notch).
+func (a *app) likeButtonTinted(tr *music.Track, size float32, color, likedColor s.Color) ui.Element {
 	c := ui.Current()
 	lib := a.trackLib(tr)
 	canLike := ui.NewMemo(func() bool {
@@ -216,7 +227,7 @@ func (a *app) likeButton(tr *music.Track, size float32, color s.Color) ui.Elemen
 	wrap := ui.Box().Style(s.Align(s.Center), s.Justify(s.Center))
 	pop := ui.NewAnimated(1, ui.Animation{Spring: ui.SpringOptions{Duration: 550 * time.Millisecond, Bounce: 0.55}})
 	var burst time.Time
-	accent := a.pal.accent
+	accent := likedColor
 	wrap.Children(func() {
 		ui.Show(canLike.Get, func() {
 			b := iconButtonDyn(

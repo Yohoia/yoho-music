@@ -262,9 +262,11 @@ type app struct {
 	radioStarting *ui.Signal[string] // the radio asked for its first songs, or ""
 	stationAt     *ui.Signal[int]    // which of a few stations their switch has chosen
 
-	volume     *ui.Signal[float64]
-	volumeOpen *ui.Signal[bool] // the volume popover of the player bar shows
-	mutedFrom  float64
+	volume          *ui.Signal[float64]
+	volumeOpen      *ui.Signal[bool] // the volume popover of the player bar shows
+	mutedFrom       float64
+	playbarExpanded *ui.Signal[bool] // true = expanded 900pt pill, false = compact 328pt capsule
+	playbarSpin     playbarSpinState // rotating circular cover & compact equalizer phase
 
 	rowBars barState
 	// underTop and underBottom say whether the page has content under its
@@ -333,6 +335,7 @@ func newApp() *app {
 		stationAt:       ui.NewSignal(0),
 		volume:          ui.NewSignal(0.8),
 		volumeOpen:      ui.NewSignal(false),
+		playbarExpanded: ui.NewSignal(true),
 		underTop:        ui.NewSignal(false),
 		underBottom:     ui.NewSignal(false),
 		settingsRev:     ui.NewSignal(0),

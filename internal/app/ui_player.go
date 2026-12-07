@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"math"
 	"time"
 
@@ -9,9 +8,118 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"yoho-music/internal/local"
 	"yoho-music/internal/music"
 	"yoho-music/internal/player"
 )
+
+// Playbar visual tokens ([untitled] dark frosted glass capsule on both themes).
+var (
+	playbarWarmYellow    = style.Hex("#f5d033")
+	playbarWavePlayed    = style.Hex("#e5e5ea")
+	playbarWavePreview   = style.Hex("#9e9ea6")
+	playbarWaveUnplayed  = style.Hex("#636369")
+	playbarSurfaceFill   = style.LightDark(style.RGBA(24, 24, 27, 0.80), style.RGBA(32, 32, 36, 0.76))
+	playbarSurfaceBorder = style.LightDark(style.RGBA(255, 255, 255, 0.14), style.RGBA(255, 255, 255, 0.16))
+	playbarSurfaceShadow = style.LightDark(style.RGBA(0, 0, 0, 0.24), style.RGBA(0, 0, 0, 0.48))
+	playbarVolFill       = style.RGBA(56, 56, 62, 0.84)
+	playbarVolBorder     = style.RGBA(255, 255, 255, 0.16)
+
+	playbarBtnTransition = ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 140 * time.Millisecond}, Colors: true, Pose: true})
+	playbarAddTransition = ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}, Pose: true})
+
+	bottomMistMask = &ui.LinearGradient{
+		Angle: 0,
+		From:  style.RGB(0, 0, 0),
+		To:    style.Transparent,
+		Start: 0,
+		End:   1,
+	}
+	bottomMistFade = ui.LinearGradient{
+		Angle: 0,
+		Stops: []ui.GradientStop{
+			{Color: style.LightDark(style.RGBA(255, 255, 255, 0.72), style.RGBA(21, 21, 23, 0.72)), At: 0},
+			{Color: style.LightDark(style.RGBA(255, 255, 255, 0.32), style.RGBA(21, 21, 23, 0.32)), At: 0.55},
+			{Color: style.LightDark(style.RGBA(255, 255, 255, 0), style.RGBA(21, 21, 23, 0)), At: 1},
+		},
+	}
+)
+
+const (
+	playbarMonoFont    = "SF Mono, Menlo, monospace"
+	playbarPillHeight  = 60
+	playbarPillRadius  = 30
+	playbarCompactW    = 328
+	playbarMaxW        = 900
+	playbarCoverSize   = 44
+	playbarBottomInset = 20
+	bottomMistHeight   = 72
+	playbarSpinDPS     = 36.0 // degrees per second for rotating circular artwork
+	playbarFramePeriod = time.Second / 30
+)
+
+// playbarSpinState advances the circular artwork rotation and compact equalizer
+// phase purely at paint time, keeping idle frame requests at zero.
+type playbarSpinState struct {
+	angle float64
+	last  time.Time
+}
+
+func (s *playbarSpinState) step(now time.Time, active bool) float32 {
+	if !active {
+		s.last = time.Time{}
+		return float32(s.angle)
+	}
+	if !s.last.IsZero() {
+		dt := now.Sub(s.last).Seconds()
+		if dt > 0 && dt < 0.25 {
+			s.angle = math.Mod(s.angle+dt*playbarSpinDPS, 360)
+		}
+	}
+	s.last = now
+	return float32(s.angle)
+}
+
+// paintFrostedCapsule paints the translucent dark tint, subtle top white sheen,
+// and crisp 1px rim over a glass.Blur material.
+func paintFrostedCapsule(p *ui.Painter, r ui.Rect, radius float32, fill, border style.Color, sheenTop, sheenBot float32) {
+	p.Fill(r, p.Theme().Resolve(fill), radius)
+	p.FillGradient(r, ui.LinearGradient{
+		Angle: 180,
+		From:  white.Alpha(sheenTop),
+		To:    white.Alpha(sheenBot),
+	}, radius)
+	p.Border(r, p.Theme().Resolve(border), 1, radius)
+}
+
+// waveformHeights generates deterministic [untitled]-style needle heights for a track.
+func waveformHeights(seed string, count int) []float32 {
+	if seed == "" {
+		seed = "yoho"
+	}
+	h := uint32(2166136261)
+	for i := 0; i < len(seed); i++ {
+		h ^= uint32(seed[i])
+		h *= 16777619
+	}
+	bars := make([]float32, count)
+	for i := 0; i < count; i++ {
+		h ^= h << 13
+		h ^= h >> 17
+		h ^= h << 5
+		r1 := float32(h%1000) / 1000.0
+		h ^= h << 13
+		h ^= h >> 17
+		h ^= h << 5
+		r2 := float32(h%1000) / 1000.0
+		t := float64(i) / float64(max(1, count-1))
+		edge := float32(0.38 + 0.62*math.Sin(t*math.Pi))
+		phrase := float32(0.76 + 0.24*math.Sin(t*math.Pi*5.2+float64(seed[0]%7)))
+		amp := (0.14 + 0.86*(0.65*r1+0.35*r2)) * edge * phrase
+		bars[i] = min(1, max(0.12, amp))
+	}
+	return bars
+}
 
 // scrubState is a progress bar's own: the value dragged, while it is, and
 // the levels of the music its smoke follows.
@@ -39,7 +147,7 @@ func secs(s float64) time.Duration { return time.Duration(s * float64(time.Secon
 // clicked: the bar thickens under the pointer, and its knob shows. With a
 // smoke color, the bar is a comet while music plays: what has played is a
 // streak brightening to the playhead, which glows and trails smoke that
-// rises and fades, thicker as the music is louder.
+// rises and fades, thicker as the music is louder. Used by Now Playing and Notch.
 func (a *app) scrubber(st *scrubState, track, fill style.Color, height float32, smokeFn func() style.Color) ui.Element {
 	st.init()
 	pl := a.pl
@@ -180,13 +288,8 @@ func (a *app) scrubber(st *scrubState, track, fill style.Color, height float32, 
 		}
 		switch {
 		case sm > 0.01 && (pl.Playing() || sm < 1):
-			// The smoke drifts slowly, under a point a frame at 30 frames
-			// a second, which show it smooth for a quarter of what a 120 Hz
-			// display would draw.
-			p.RepaintAfter(time.Second / 30)
+			p.RepaintAfter(playbarFramePeriod)
 		case pl.Playing() && !st.active && dur > 0:
-			// Again when the fill has moved a pixel of the screen, which
-			// takes a good part of a second, rather than every frame.
 			perPixel := dur / float64(r.W*p.Scale())
 			p.RepaintAfter(max(16*time.Millisecond, secs(perPixel)))
 		}
@@ -195,15 +298,12 @@ func (a *app) scrubber(st *scrubState, track, fill style.Color, height float32, 
 }
 
 // Smoke from the playhead: wisps shed one after another, each drifting
-// back along the bar and rising, growing and fading over its life. Where a
-// wisp is follows from the time alone, so nothing is kept between frames.
+// back along the bar and rising, growing and fading over its life.
 const (
 	smokeLife  = 1.4 // seconds
 	smokeWisps = 24  // alive at once, at most
 )
 
-// drawSmoke draws the smoke of a playhead at (x, y) at now, thicker as
-// loud (0 to 1) is higher, at opacity shown.
 func drawSmoke(p *ui.Painter, x, y float32, now time.Time, loud float32, color style.Color, shown float32) {
 	t := float64(now.UnixMilli()) / 1000
 	interval := smokeLife / smokeWisps
@@ -214,8 +314,6 @@ func drawSmoke(p *ui.Painter, x, y float32, now time.Time, loud float32, color s
 		if age < 0 || age > smokeLife {
 			continue
 		}
-		// A wisp of its own: how fast it drifts and rises, how it curls,
-		// how large it grows. Quiet music sheds fewer of them.
 		r := func(o float64) float32 { return lineRandom(k, o) }
 		if r(5) > 0.6+0.4*loud {
 			continue
@@ -232,105 +330,109 @@ func drawSmoke(p *ui.Painter, x, y float32, now time.Time, loud float32, color s
 	}
 }
 
-// volumeButton is the speaker, which opens the volume in a popover above
-// it, as an AppKit popover: a native slider standing up, the volume in
-// percent over it. The wheel over the speaker turns it up and down
-// without opening it.
+// volumeButton opens the vertical frosted [untitled] volume capsule upward
+// above the Playbar while keeping direct mouse-wheel / touchpad volume control.
 func (a *app) volumeButton(color style.Color) {
-	b := iconButtonDyn(
-		func() *ui.SVG { return volumeIcon(a.volume.Get()) },
-		16,
-		func() style.Color { return color },
-		func() string { return T("Volume") },
-	).Key("volume-button")
+	b := ui.ButtonBase().Key("volume-button").Style(
+		style.Width(30), style.Height(30), style.Radius(15),
+		style.Align(style.Center), style.Justify(style.Center),
+		style.TextColor(color),
+		style.Background(style.Transparent),
+		style.Hover(style.Background(white.Alpha(0.10))),
+		style.Pressed(style.Scale(0.88)),
+		playbarBtnTransition,
+	).FocusRing(false).Label(T("Volume"))
+	b.Children(func() {
+		ui.Icon(func() *ui.SVG { return volumeIcon(a.volume.Get()) }).Style(style.Width(16), style.Height(16))
+	})
 	b.OnClick(func() {
 		a.volumeOpen.Set(!a.volumeOpen.Peek())
 	})
 	b.OnScroll(a.scrollVolume)
-	const arrow = 7
+
 	ui.PopoverBase(b, a.volumeOpen, func(panel ui.Element) {
 		panel.Key("volume-popover").Style(
-			style.Width(52), style.Padding(11, 0, 12, 0),
-			style.Radius(12), style.Background(popColors.fill),
-			style.BorderWidth(0.5), style.BorderColor(popColors.edge),
-			style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: -4, Color: style.RGBA(0, 0, 0, 0.2)}),
-			style.Align(style.Center), style.Gap(8),
-		).Label(T("Volume"))
-		panel.Draw(func(p *ui.Painter, r ui.Rect) {
-			// The arrow pointing at the speaker, its sides edged as the
-			// panel is, over the panel's border.
-			cx, foot := r.X+r.W/2, r.Y+r.H
-			tip := (&ui.Path{}).MoveTo(cx-arrow-1, foot-0.75).LineTo(cx-1.2, foot+arrow-1.2).
-				QuadTo(cx, foot+arrow, cx+1.2, foot+arrow-1.2).LineTo(cx+arrow+1, foot-0.75).Close()
-			p.FillPath(tip, p.Theme().Resolve(popColors.fill))
-			edge := (&ui.Path{}).MoveTo(cx-arrow-1, foot).LineTo(cx-1.2, foot+arrow-1.2).
-				QuadTo(cx, foot+arrow, cx+1.2, foot+arrow-1.2).LineTo(cx+arrow+1, foot)
-			p.StrokePath(edge, 0.5, p.Theme().Resolve(popColors.edge))
-		})
-		ui.Text(func() string {
-			return fmt.Sprintf("%d%%", int(a.volume.Get()*100+0.5))
-		}).Style(style.FontSize(11), style.FontWeight(500), style.FontFeatures("tnum"), style.TextColor(a.pal.muted))
+			style.Width(44), style.Height(174), style.Radius(22),
+			style.Padding(14, 0, 6, 0), style.Gap(6),
+			style.Align(style.Center), style.Justify(style.End),
+			style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 18, Color: style.RGBA(0, 0, 0, 0.32)}),
+		).Material(glass.Blur{Radius: 24}).Draw(func(p *ui.Painter, r ui.Rect) {
+			paintFrostedCapsule(p, r, 22, playbarVolFill, playbarVolBorder, 0.10, 0.02)
+		}).OnScroll(a.scrollVolume).Label(T("Volume"))
+
 		a.nativeVolumeSlider()
-	}, ui.Placement{Side: ui.SideTop, Offset: arrow + 3})
+
+		mute := ui.ButtonBase().Key("volume-mute").Style(
+			style.Width(34), style.Height(34), style.Radius(17),
+			style.Align(style.Center), style.Justify(style.Center),
+			style.TextColor(style.Hex("#d4d4d8")),
+			style.Background(style.Transparent),
+			style.Hover(style.Background(white.Alpha(0.10))),
+			style.Pressed(style.Scale(0.90)),
+			playbarBtnTransition,
+		).FocusRing(false).Label(T("Mute"))
+		mute.Children(func() {
+			ui.Icon(func() *ui.SVG { return volumeIcon(a.volume.Get()) }).Style(style.Width(16), style.Height(16))
+		})
+		mute.OnClick(a.toggleMute)
+	}, ui.Placement{Side: ui.SideTop, Offset: 10})
 }
 
-// popover holds the colors of a popover as AppKit draws them.
-type popover struct {
-	fill, edge, track, knob style.Color
-}
-
-var popColors = popover{
-	fill:  style.LightDark(style.Hex("#f6f6f6"), style.Hex("#2b2b2e")),
-	edge:  style.LightDark(style.RGBA(0, 0, 0, 0.12), style.RGBA(255, 255, 255, 0.14)),
-	track: style.LightDark(style.RGBA(0, 0, 0, 0.12), style.RGBA(255, 255, 255, 0.16)),
-	knob:  style.LightDark(style.Hex("#ffffff"), style.Hex("#ececec")),
-}
-
-var popKnobPressed = style.LightDark(
-	style.Hex("#ffffff").Mix(style.RGB(0, 0, 0), 0.06),
-	style.Hex("#ececec").Mix(style.RGB(0, 0, 0), 0.06),
-)
-
-func popoverColors(dark bool) popover {
-	if dark {
-		return popover{fill: style.Hex("#2b2b2e"), edge: style.RGBA(255, 255, 255, 0.14), track: style.RGBA(255, 255, 255, 0.16), knob: style.Hex("#ececec")}
+// toggleMute mutes or restores the last non-zero volume.
+func (a *app) toggleMute() {
+	v := a.volume.Peek()
+	if v > 0.001 {
+		a.mutedFrom = v
+		v = 0
+	} else {
+		v = max(a.mutedFrom, 0.5)
 	}
-	return popover{fill: style.Hex("#f6f6f6"), edge: style.RGBA(0, 0, 0, 0.12), track: style.RGBA(0, 0, 0, 0.12), knob: style.Hex("#ffffff")}
+	a.volume.Set(v)
+	a.pl.SetVolume(v)
 }
 
-// nativeVolumeSlider is a vertical slider as AppKit draws one: a thin
-// track, filled with the accent from the foot to a round knob.
+// nativeVolumeSlider is the vertical [untitled] warm-yellow slider inside the
+// frosted volume capsule: 3.2pt vertical track, #F5D033 fill and circular thumb.
 func (a *app) nativeVolumeSlider() {
-	const knob, track = 20, 4
+	const padY = 8
+	const trackW = 3.2
+	const thumbR = 5.5
 	s := ui.SliderBase(a.volume, 0, 1, ui.SliderOptions{Orientation: ui.Vertical, Step: 0.01}).
 		Key("volume").
-		Style(style.Width(knob+8), style.Height(124), style.Padding(knob/2, 0, knob/2, 0)).
+		Style(style.Width(40), style.Height(114), style.Padding(padY, 0, padY, 0), style.Cursor(style.CursorPointer)).
 		AutoFocus().FocusRing(false).Label(T("Volume"))
 	s.OnChange(func() {
 		a.pl.SetVolume(a.volume.Peek())
 	})
 	s.OnScroll(a.scrollVolume)
-	accent := a.pal.accent
 	ui.Effect(func() {
 		a.volume.Get()
 		s.Repaint()
 	})
 	s.Draw(func(p *ui.Painter, r ui.Rect) {
-		v := float32(a.volume.Peek())
-		top, foot := r.Y+knob/2, r.Y+r.H-knob/2
-		x := r.X + (r.W-track)/2
-		y := foot - (foot-top)*v
-		p.Fill(ui.Rect{X: x, Y: top - track/2, W: track, H: foot - top + track}, p.Theme().Resolve(popColors.track), track/2)
-		p.Fill(ui.Rect{X: x, Y: y, W: track, H: foot - y + track/2}, p.Theme().Resolve(accent), track/2)
-		k := ui.Rect{X: r.X + (r.W-knob)/2, Y: y - knob/2, W: knob, H: knob}
-		p.Shadow(k, knob/2, 0, 0.5, 1.5, 0, style.RGBA(0, 0, 0, 0.3))
-		p.Shadow(k, knob/2, 0, 1, 4, 0, style.RGBA(0, 0, 0, 0.12))
-		fill := popColors.knob
-		if p.Pressed() {
-			fill = popKnobPressed
+		v := float32(min(1, max(0, a.volume.Peek())))
+		cx := r.X + r.W/2
+		topY := r.Y + padY
+		botY := r.Y + r.H - padY
+		usableH := botY - topY
+		if usableH <= 4 {
+			return
 		}
-		p.Fill(k, p.Theme().Resolve(fill), knob/2)
-		p.Border(k, style.RGBA(0, 0, 0, 0.08), 0.5, knob/2)
+		thumbY := topY + (1-v)*usableH
+		// Unfilled vertical track.
+		p.Fill(ui.Rect{X: cx - trackW/2, Y: topY, W: trackW, H: usableH}, white.Alpha(0.24), trackW/2)
+		// Filled warm-yellow vertical bar.
+		if fillH := botY - thumbY; fillH > 0.5 {
+			p.Fill(ui.Rect{X: cx - trackW/2, Y: thumbY, W: trackW, H: fillH}, playbarWarmYellow, trackW/2)
+		}
+		// Warm-yellow circular thumb.
+		tr := float32(thumbR)
+		if p.Pressed() {
+			tr = 6.2
+		}
+		k := ui.Rect{X: cx - tr, Y: thumbY - tr, W: tr * 2, H: tr * 2}
+		p.Shadow(k, tr, 0, 1, 4, 0, style.RGBA(0, 0, 0, 0.28))
+		p.Fill(k, playbarWarmYellow, tr)
 	})
 }
 
@@ -338,10 +440,6 @@ func (a *app) nativeVolumeSlider() {
 const wheelVolumeStep = 0.03
 
 // scrollVolume turns the volume up as the wheel or the fingers scroll up.
-// Fingers on a touchpad turn it as far as they scroll; a mouse wheel turns
-// it a fixed step per event, as how far a notch scrolls depends on the
-// system's lines-per-notch setting, so a notch was a third of the volume
-// on some machines.
 func (a *app) scrollVolume(ev ui.ScrollEvent) bool {
 	v := min(1, max(0, a.volume.Peek()-volumeScroll(ev)))
 	a.volume.Set(v)
@@ -363,44 +461,31 @@ func volumeScroll(ev ui.ScrollEvent) float64 {
 	return 0
 }
 
-// volumeIcon is the speaker for volume v: silent, or with one or two waves.
+// volumeIcon returns the 4-state [untitled] speaker glyph for volume v.
 func volumeIcon(v float64) *ui.SVG {
 	switch {
-	case v == 0:
+	case v <= 0.001:
 		return iconMute
-	case v < 0.4:
+	case v <= 0.33:
 		return iconVolumeLow
+	case v <= 0.66:
+		return iconVolumeMid
 	default:
 		return iconVolume
 	}
 }
 
-// muteButton is the speaker, which mutes and unmutes.
+// muteButton is the speaker, which mutes and unmutes (used by Now Playing).
 func (a *app) muteButton(color style.Color) {
 	iconButtonDyn(
-		func() *ui.SVG {
-			if a.volume.Get() == 0 {
-				return iconMute
-			}
-			return iconVolume
-		},
+		func() *ui.SVG { return volumeIcon(a.volume.Get()) },
 		16,
 		func() style.Color { return color },
 		func() string { return T("Mute") },
-	).Key("mute").OnClick(func() {
-		v := a.volume.Peek()
-		if v > 0 {
-			a.mutedFrom = v
-			v = 0
-		} else {
-			v = max(a.mutedFrom, 0.5)
-		}
-		a.volume.Set(v)
-		a.pl.SetVolume(v)
-	})
+	).Key("mute").OnClick(a.toggleMute)
 }
 
-// volumeSlider is a slim slider with the speaker before it, which mutes.
+// volumeSlider is a slim slider with the speaker before it, which mutes (Now Playing).
 func (a *app) volumeSlider(color, track style.Color, width float32) {
 	ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
 		a.muteButton(color)
@@ -433,7 +518,7 @@ func (a *app) volumeSlider(color, track style.Color, width float32) {
 	})
 }
 
-// transport is the row of controls: shuffle, previous, play, next, repeat.
+// transport is the row of controls: shuffle, previous, play, next, repeat (Now Playing & Notch).
 func (a *app) transport(color, dim, on style.Color, size float32) {
 	a.transportDyn(color, dim, func() style.Color { return on }, size)
 }
@@ -484,137 +569,730 @@ func (a *app) transportDyn(color, dim style.Color, on func() style.Color, size f
 	})
 }
 
-// playerBar runs along the foot of the content: what plays, its controls
-// and its progress, and the volume.
-func (a *app) playerBar() {
-	p := a.pal
-	pl := a.pl
-	// Over the foot of the page: while content is under it, its edge frosts
-	// it, with a hairline along the top.
-	shown := edgeShown(a.underBottom.Get)
-	ui.Box().Key("bottom-edge").Style(
-		style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(playerBarHeight),
-		ui.LiveOpacity(shown),
-	).Material(glass.ScrollEdge{Hard: true, Bottom: true, Background: p.bg})
+// playbarBtn builds a 30x30 circular dark-glass icon button on the Playbar.
+func playbarBtn(key string, icon func() *ui.SVG, size float32, tint func() style.Color, label string, action func()) ui.Element {
+	b := ui.ButtonBase().Key(key).Style(
+		style.Width(30), style.Height(30), style.Radius(15),
+		style.Align(style.Center), style.Justify(style.Center),
+		style.TextColor(tint),
+		style.Background(style.Transparent),
+		style.Hover(style.Background(white.Alpha(0.10))),
+		style.Pressed(style.Scale(0.88)),
+		playbarBtnTransition,
+	).FocusRing(false).Label(label)
+	b.Children(func() {
+		ui.Icon(icon).Style(style.Width(size), style.Height(size))
+	})
+	b.OnClick(action)
+	return b
+}
 
-	// The controls keep the middle, between sides that share what is left:
-	// narrower, the middle gives up to 140 DIPs, and what plays keeps room
-	// for its cover, some of its title and its heart.
-	const controls = 3*32 + 2*4 // lyrics, queue and the speaker
-	ui.Row().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(playerBarHeight), style.Padding(0, 20, 0, 20), style.Gap(20), style.Align(style.Center)).Children(func() {
-		// What plays.
-		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(150)).Children(func() {
-			ui.DynamicOn(a.ps.track.Get, func(tr *music.Track) {
-				if tr == nil {
-					ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
-						ui.Box().Style(style.Width(48), style.Height(48), style.Radius(8), style.Background(p.hover), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-							ui.Icon(iconNote).Style(style.Width(18), style.Height(18), style.TextColor(p.faint))
-						})
-						ui.Text(T("Not Playing")).Style(style.FontSize(13), style.TextColor(p.muted))
-					})
+// playbarTrackInfo renders the rotating 44pt circular cover and title/album
+// metadata on the left of the Playbar capsule. Clicking expands Now Playing.
+func (a *app) playbarTrackInfo(tr *music.Track, npCovered *ui.Memo[bool], morph *ui.Animated) {
+	c := ui.Current()
+	winSize := c.Size()
+	hovered := ui.NewSignal(false)
+
+	var artKey string
+	if tr.Album.ImageURL != "" {
+		artKey = sized(tr.Album.ImageURL, 120)
+	}
+	bmpMemo := ui.NewMemo(func() *ui.Bitmap {
+		if artKey == "" {
+			return nil
+		}
+		return bitmap(a.art.watch(artKey, false))
+	})
+
+	info := ui.ButtonBase().Key("info").Style(
+		style.Width(174), style.MinWidth(174), style.NoShrink(true),
+		style.Gap(11), style.Align(style.Center), style.Radius(22),
+		style.Background(style.Transparent),
+		style.Hover(style.Opacity(0.88)),
+		style.Pressed(style.Scale(0.98)),
+		playbarBtnTransition,
+	).FocusRing(false).Label(T("Open Now Playing"))
+	info.OnHover(func(in bool) { hovered.Set(in) })
+	info.OnClick(func() {
+		a.nowPlaying.Set(true)
+	})
+
+	info.Children(func() {
+		// Circular 44x44 rotating artwork; hides while GrowFromCover morphs out of it.
+		mini := ui.Box().Key("mini-cover").Style(
+			style.Width(playbarCoverSize), style.Height(playbarCoverSize),
+			style.Radius(npFromRadius), style.NoShrink(true),
+			ui.LiveOpacity(func() float32 {
+				if a.npT.Get() > 0 && !a.npStill.Get() {
+					return 0
+				}
+				return 1
+			}),
+		)
+		ui.Effect(func() {
+			mini.Size().Get()
+			winSize.Get()
+			morph.Get()
+			if b := mini.LayoutBounds(); b.W > 0 {
+				a.npFrom = b
+			}
+		})
+		ui.Effect(func() {
+			a.ps.playing.Get()
+			a.nowPlaying.Get()
+			npCovered.Get()
+			bmpMemo.Get()
+			hovered.Get()
+			mini.Repaint()
+		})
+		mini.Draw(func(p *ui.Painter, r ui.Rect) {
+			shouldSpin := a.pl.Playing() && !npCovered.Peek() && !a.nowPlaying.Peek() && !p.ReduceMotion()
+			angle := a.playbarSpin.step(p.Now(), shouldSpin)
+			if p.ReduceMotion() {
+				angle = 0
+			}
+			cx, cy := r.X+r.W/2, r.Y+r.H/2
+			bmp := bmpMemo.Peek()
+			p.Clip(r, npFromRadius, func() {
+				p.Transform(ui.Rotation(angle).Around(cx, cy), func() {
+					if bmp != nil {
+						p.Image(bmp, r, ui.Cover)
+					} else {
+						p.FillGradient(r, coverGradientFor(tr.Name), 0)
+					}
+				})
+				if hovered.Peek() {
+					p.Fill(r, style.RGBA(0, 0, 0, 0.22), 0)
+				}
+			})
+			p.Border(r, white.Alpha(0.14), 1, npFromRadius)
+			if shouldSpin {
+				p.RepaintAfter(playbarFramePeriod)
+			}
+		})
+
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Text(tr.Name).Style(
+				style.FontSize(13.5), style.FontWeight(600),
+				style.TextColor(white), style.SingleLine(true),
+			)
+			ui.Dynamic(func() {
+				sub := tr.Album.Name
+				if sub == "" {
+					sub = tr.ArtistNames()
+				}
+				col := style.Hex("#98989d")
+				switch {
+				case a.ps.err.Get() != "":
+					sub, col = a.ps.err.Get(), style.Hex("#ff6b6b")
+				case a.ps.loading.Get():
+					sub = T("Buffering…")
+				}
+				ui.Text(sub).Style(style.FontSize(12), style.TextColor(col), style.SingleLine(true))
+			})
+		})
+	})
+}
+
+// playbarWaveform draws the center [untitled] fine-needle waveform progress bar
+// (1.5pt needles / 1.5pt gaps, #F5D033 warm-yellow playhead, hover hairline and
+// floating PlaybarPreviewPill timestamp) flanked by SF Mono tabular clocks.
+func (a *app) playbarWaveform(st *scrubState, npCovered *ui.Memo[bool], expanded *ui.Signal[bool]) {
+	st.init()
+	pl := a.pl
+
+	hovered := ui.NewSignal(false)
+	hoverRatio := ui.NewSignal(float32(-1))
+	hoverX := ui.NewSignal(float32(0))
+	waveW := ui.NewSignal(float32(0))
+
+	durFn := func() float64 {
+		a.ps.dur.Get()
+		return max(pl.Duration().Seconds(), 1)
+	}
+
+	// Keep st.v synced to playback position when not dragging.
+	ui.Watch(func() time.Duration {
+		return a.ps.pos.Get()
+	}, func(pos, _ time.Duration) {
+		if !st.active && !st.held.Peek() {
+			st.v.Set(pos.Seconds())
+		}
+	})
+
+	// Cached deterministic waveform bars so repaints allocate nothing.
+	var cachedSeed string
+	var cachedCount int
+	var cachedBars []float32
+
+	ui.Row().Key("playbar-scrubber").Style(style.Grow(1), style.Shrink(1), style.MinWidth(120), style.Gap(8), style.Align(style.Center)).Children(func() {
+		// Left elapsed time readout (SF Mono / tabular numerals).
+		ui.Text(func() string {
+			if st.held.Get() {
+				return clock(secs(st.v.Get()))
+			}
+			return clock(a.ps.pos.Get())
+		}).Style(
+			style.Font(playbarMonoFont), style.FontSize(11), style.FontFeatures("tnum"),
+			style.TextColor(style.Hex("#d4d4d8")), style.Width(36), style.TextAlign(style.End), style.NoShrink(true),
+		)
+
+		// Waveform container holding the SliderBase and floating PlaybarPreviewPill.
+		ui.Box().Key("wave-wrap").Style(style.Grow(1), style.Shrink(1), style.MinWidth(48), style.Height(34), style.Justify(style.Center)).Children(func() {
+			s := ui.SliderBase(st.v, 0, durFn).Key("bar-scrub").Style(
+				style.Width(style.Fill), style.Height(34), style.Cursor(style.CursorPointer),
+			).FocusRing(false).Label(T("Progress"))
+
+			updateHoverX := func(localX float32) {
+				b := s.Bounds()
+				if b.W <= 0 {
 					return
 				}
-				hovered := ui.NewSignal(false)
-				info := ui.ButtonBase().Key("info").Style(style.Gap(12), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).FocusRing(false).Label(T("Open Now Playing"))
-				info.OnHover(func(in bool) { hovered.Set(in) })
-				info.Children(func() {
-					// Now Playing grows out of the cover, which is gone from the
-					// bar while it shows.
-					mini := ui.Box().Key("mini-cover").Style(
-						style.Width(48), style.Height(48), style.NoShrink(true),
-						ui.LiveOpacity(func() float32 {
-							if a.npT.Get() > 0 && !a.npStill.Get() {
-								return 0
-							}
-							return 1
-						}),
-					)
-					// Capture the mini-cover's layout box for Now Playing's grow-from-cover morph.
-					ui.Effect(func() {
-						mini.Size().Get()
-						if b := mini.LayoutBounds(); b.W > 0 {
-							a.npFrom = b
+				lx := min(max(localX, 0), b.W)
+				waveW.Set(b.W)
+				hoverX.Set(lx)
+				hoverRatio.Set(lx / b.W)
+			}
+
+			s.OnHover(func(in bool) {
+				hovered.Set(in)
+				if !in {
+					hoverRatio.Set(-1)
+				}
+			})
+			s.OnPointerMove(func(x, _ float32) {
+				updateHoverX(x)
+			})
+			s.OnPointer(func(ev ui.PointerEvent) {
+				switch ev.Kind {
+				case ui.PointerPress:
+					if ev.Button == 0 {
+						st.held.Set(true)
+						st.active = true
+						updateHoverX(ev.X)
+					}
+				case ui.PointerMove:
+					if st.active {
+						updateHoverX(ev.X)
+					}
+				case ui.PointerRelease, ui.PointerCancel:
+					if st.held.Peek() {
+						st.held.Set(false)
+					}
+					if st.active {
+						st.active = false
+						dur := pl.Duration().Seconds()
+						pl.Seek(secs(min(st.v.Peek(), max(0, dur-1))))
+					}
+				}
+			})
+			s.OnChange(func() {
+				if !st.active && !st.held.Peek() {
+					dur := pl.Duration().Seconds()
+					pl.Seek(secs(min(st.v.Peek(), max(0, dur-1))))
+				}
+				s.Repaint()
+			})
+
+			ui.Effect(func() {
+				st.v.Get()
+				st.held.Get()
+				hovered.Get()
+				hoverRatio.Get()
+				a.ps.track.Get()
+				a.ps.seekRev.Get()
+				a.ps.dur.Get()
+				a.ps.playing.Get()
+				npCovered.Get()
+				expanded.Get()
+				s.Repaint()
+			})
+
+			s.Draw(func(p *ui.Painter, r ui.Rect) {
+				if r.W <= 4 || r.H <= 4 {
+					return
+				}
+				dur := pl.Duration().Seconds()
+				at := st.v.Peek()
+				if !st.active {
+					at = pl.Position().Seconds()
+				}
+				ratio := float32(0)
+				if dur > 0 {
+					ratio = float32(min(1, max(0, at/dur)))
+				}
+				hr := hoverRatio.Peek()
+				held := st.held.Peek()
+
+				seed := "yoho"
+				if tr := a.ps.track.Peek(); tr != nil {
+					seed = tr.ID + tr.Name
+				}
+				const barW float32 = 1.5
+				const gap float32 = 1.5
+				step := barW + gap
+				count := max(12, int(r.W/step))
+				if seed != cachedSeed || count != cachedCount {
+					cachedSeed, cachedCount = seed, count
+					cachedBars = waveformHeights(seed, count)
+				}
+
+				playX := ratio * r.W
+				hoverPosX := hr * r.W
+				for i, amp := range cachedBars {
+					lx := float32(i) * step
+					if lx+barW > r.W {
+						break
+					}
+					bh := max(float32(3), amp*(r.H-5))
+					y := r.Y + (r.H-bh)/2
+					col := playbarWaveUnplayed
+					switch {
+					case lx <= playX:
+						col = playbarWavePlayed
+					case hr >= 0 && !held && lx <= hoverPosX:
+						col = playbarWavePreview
+					}
+					p.Fill(ui.Rect{X: r.X + lx, Y: y, W: barW, H: bh}, col, 0)
+				}
+
+				// Subtle hover hairline cursor.
+				if hr >= 0 && !held {
+					hx := r.X + min(max(hoverPosX, 0), r.W-1)
+					p.Fill(ui.Rect{X: hx, Y: r.Y + 2, W: 1, H: r.H - 4}, white.Alpha(0.42), 0)
+				}
+
+				// Signature [untitled] warm-yellow playhead with rounded caps.
+				headX := r.X + min(max(playX-1, 0), r.W-2)
+				p.Fill(ui.Rect{X: headX, Y: r.Y, W: 2, H: r.H}, playbarWarmYellow, 1)
+
+				// Pace repaints to ~30fps while playing and visible; 0 frames when paused or hidden.
+				if pl.Playing() && !st.active && dur > 0 && !npCovered.Peek() && expanded.Peek() {
+					p.RepaintAfter(playbarFramePeriod)
+				}
+			})
+
+			// PlaybarPreviewPill: floating timestamp bubble above the hovered/scrubbed position.
+			previewShown := ui.NewMemo(func() bool {
+				if a.ps.dur.Get() <= 0 {
+					return false
+				}
+				return st.held.Get() || (hovered.Get() && hoverRatio.Get() >= 0)
+			})
+			pillOp := ui.AnimateTo(func() float32 {
+				if previewShown.Get() {
+					return 1
+				}
+				return 0
+			}, ui.Animation{Duration: 140 * time.Millisecond, Ease: ui.EaseOut})
+
+			ui.Show(func() bool { return pillOp.Get() > 0.01 }, func() {
+				ui.Box().Key("playbar-preview-pill").Style(
+					style.Position(style.Absolute), style.Bottom(40), style.Left(0),
+					style.Height(24), style.Padding(0, 8), style.Radius(12),
+					style.Background(style.Hex("#1c1c1e")),
+					style.BorderWidth(1), style.BorderColor(white.Alpha(0.14)),
+					style.Align(style.Center), style.Justify(style.Center),
+					style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 10, Color: style.RGBA(0, 0, 0, 0.32)}),
+					ui.LiveOpacity(pillOp),
+					ui.LivePose(func() style.Transform {
+						w := waveW.Get()
+						const halfPill float32 = 22
+						px := hoverX.Get() - halfPill
+						if w > halfPill*2 {
+							px = min(max(px, 0), w-halfPill*2)
+						} else {
+							px = max(0, px)
 						}
-					})
-					mini.Children(func() {
-						a.cover(tr.Album.ImageURL, 120, 48, npFromRadius).Style(style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: 0, Color: p.cardShade}))
-						ui.Show(hovered, func() {
-							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(style.RGBA(0, 0, 0, 0.35)), style.TextColor(style.RGB(255, 255, 255))).Children(func() {
-								ui.Icon(iconDown).Style(style.Width(18), style.Height(18), style.Rotate(180))
-							})
-						})
-					})
-					ui.Column().Style(style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
-						ui.Text(tr.Name).Style(style.FontSize(13.5), style.FontWeight(600), style.SingleLine(true))
-						// What it is waiting on shows in place of the artists.
-						ui.Dynamic(func() {
-							var sub string
-							color := p.muted
-							switch {
-							case a.ps.loading.Get():
-								sub = T("Buffering…")
-							case a.ps.err.Get() != "":
-								sub, color = a.ps.err.Get(), p.accent
-							}
-							if sub == "" {
-								a.artistLinks(tr, p.muted, p.text).Style(style.FontSize(12), style.SingleLine(true))
-							} else {
-								ui.Text(sub).Style(style.FontSize(12), style.TextColor(color), style.SingleLine(true))
-							}
-						})
-					})
+						return style.Transform{X: px, Y: 4 * (1 - pillOp.Get())}
+					}),
+				).PassThrough(true).Children(func() {
+					ui.Text(func() string {
+						dur := a.ps.dur.Get()
+						if dur <= 0 {
+							return ""
+						}
+						if st.held.Get() {
+							return clock(secs(st.v.Get()))
+						}
+						r := hoverRatio.Get()
+						if r < 0 {
+							return ""
+						}
+						return clock(time.Duration(float64(r) * float64(dur)))
+					}).Style(
+						style.Font(playbarMonoFont), style.FontSize(10.5), style.FontFeatures("tnum"),
+						style.TextColor(style.Hex("#f4f4f5")), style.SingleLine(true),
+					)
 				})
-				info.OnClick(func() {
-					a.nowPlaying.Set(true)
-				})
-				a.likeButton(tr, 16, p.muted).Key("bar-like").Style(style.Margin(0, 0, 0, 4), style.NoShrink(true))
 			})
 		})
 
-		// Controls over the progress.
-		ui.Column().Style(style.Width(440), style.Shrink(1), style.MinWidth(300), style.Gap(0), style.Align(style.Stretch)).Children(func() {
-			a.transport(p.text, p.muted, p.accent, 18)
-			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Margin(-4, 0, 0, 0)).Children(func() {
-				ui.Text(func() string {
-					return clock(a.ps.pos.Get())
-				}).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(p.faint), style.Width(34), style.TextAlign(style.End))
-				a.scrubber(&a.barScrub, p.press, p.text.Alpha(0.75), 14, func() style.Color { return p.accent }).Key("bar-scrub").Style(style.Grow(1))
-				ui.Text(func() string {
-					return clock(a.ps.dur.Get())
-				}).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(p.faint), style.Width(34))
-			})
-		})
+		// Right total duration readout (SF Mono / tabular numerals).
+		ui.Text(func() string {
+			return clock(a.ps.dur.Get())
+		}).Style(
+			style.Font(playbarMonoFont), style.FontSize(11), style.FontFeatures("tnum"),
+			style.TextColor(style.Hex("#98989d")), style.Width(36), style.NoShrink(true),
+		)
+	})
+}
 
-		// Lyrics and volume.
-		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(controls), style.Justify(style.End), style.Align(style.Center), style.Gap(4)).Children(func() {
-			iconButtonDyn(
-				func() *ui.SVG { return iconLyrics },
-				16,
-				func() style.Color {
-					if a.nowPlaying.Get() {
-						return p.accent
-					}
-					return p.muted
-				},
-				func() string {
-					if tr := a.ps.track.Get(); tr != nil && tr.ShowID != "" {
-						return T("About This Episode")
-					}
-					return T("Lyrics")
-				},
-			).Key("bar-lyrics").OnClick(func() {
+// playbarControls renders the right-side [untitled] transport, shuffle/repeat,
+// custom 3-bar queue icon, vertical frosted volume capsule, and collapse button.
+func (a *app) playbarControls(tr *music.Track) {
+	pl := a.pl
+	hasNext := func() bool {
+		a.ps.queueRev.Get()
+		a.ps.repeat.Get()
+		if pl.Repeat() == player.RepeatAll {
+			return true
+		}
+		order, at := pl.PlayOrder()
+		return at >= 0 && at+1 < len(order)
+	}
+	whiteFn := func() style.Color { return white }
+
+	ui.Row().Key("playbar-controls").Style(style.Gap(4), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+		// Subtle like heart for sources that support liking (hidden on Local Music).
+		if tr != nil {
+			a.likeButtonTinted(tr, 14.5, white.Alpha(0.68), likeHeartDark).Key("bar-like").Style(style.NoShrink(true))
+		}
+		playbarBtn("prev", func() *ui.SVG { return iconPrev }, 15.5, whiteFn, T("Previous"), pl.Prev)
+		playbarBtn("play", func() *ui.SVG {
+			if a.ps.playing.Get() {
+				return iconPause
+			}
+			return iconPlay
+		}, 15.5, whiteFn, T("Play/Pause"), pl.TogglePlay)
+		playbarBtn("next", func() *ui.SVG { return iconNext }, 15.5, func() style.Color {
+			if hasNext() {
+				return white
+			}
+			return style.Hex("#7a7a80")
+		}, T("Next"), pl.Next)
+		playbarBtn("shuffle", func() *ui.SVG { return iconShuffle }, 14.5, func() style.Color {
+			if a.ps.shuffle.Get() {
+				return white
+			}
+			return style.Hex("#8e8e93")
+		}, T("Shuffle"), pl.ToggleShuffle)
+		playbarBtn("repeat", func() *ui.SVG {
+			if a.ps.repeat.Get() == player.RepeatOne {
+				return iconRepeat1
+			}
+			return iconRepeat
+		}, 14.5, func() style.Color {
+			if a.ps.repeat.Get() != player.RepeatOff {
+				return white
+			}
+			return style.Hex("#8e8e93")
+		}, T("Repeat"), pl.CycleRepeat)
+		if tr != nil && tr.ShowID != "" {
+			playbarBtn("bar-episode", func() *ui.SVG { return iconLyrics }, 15, func() style.Color {
+				if a.nowPlaying.Get() && a.npPane.Get() == paneShow {
+					return white
+				}
+				return style.Hex("#d4d4d8")
+			}, T("About This Episode"), func() {
 				if pl.Current() != nil {
 					a.npPane.Set(a.lyricsPaneChosen())
 					a.nowPlaying.Set(true)
 				}
 			})
-			iconButton(iconQueue, 16, p.muted, T("Queue")).Key("bar-queue").OnClick(func() {
-				if pl.Current() != nil {
-					a.npPane.Set(paneQueue)
-					a.nowPlaying.Set(true)
+		}
+		playbarBtn("bar-queue", func() *ui.SVG { return iconQueue }, 15.5, func() style.Color {
+			if a.nowPlaying.Get() && a.npPane.Get() == paneQueue {
+				return white
+			}
+			return style.Hex("#d4d4d8")
+		}, T("Queue"), func() {
+			if pl.Current() != nil {
+				a.npPane.Set(paneQueue)
+				a.nowPlaying.Set(true)
+			}
+		})
+		a.volumeButton(white)
+		playbarBtn("playbar-collapse", func() *ui.SVG { return iconMinimize2 }, 14, func() style.Color {
+			return style.Hex("#b4b4ba")
+		}, T("Collapse Playbar"), func() {
+			a.volumeOpen.Set(false)
+			a.playbarExpanded.Set(false)
+		})
+	})
+}
+
+// playbarCompactRight renders the right side of the collapsed 328pt capsule:
+// 3 animated #F5D033 soundwave bars, Play/Pause, and Expand (Maximize2).
+func (a *app) playbarCompactRight(npCovered *ui.Memo[bool], expanded *ui.Signal[bool]) {
+	pl := a.pl
+	ui.Row().Key("playbar-compact-row").Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+		eq := ui.Box().Key("compact-eq").Style(style.Width(14), style.Height(14), style.NoShrink(true))
+		ui.Effect(func() {
+			a.ps.playing.Get()
+			npCovered.Get()
+			expanded.Get()
+			eq.Repaint()
+		})
+		eq.Draw(func(p *ui.Painter, r ui.Rect) {
+			playing := pl.Playing()
+			active := playing && !expanded.Peek() && !npCovered.Peek() && !a.nowPlaying.Peek() && !p.ReduceMotion()
+			phase := a.playbarSpin.angle * math.Pi / 28.0
+			const barW float32 = 2.4
+			const gap float32 = 2.4
+			for i := range 3 {
+				frac := float32(0.28)
+				if playing && !p.ReduceMotion() {
+					frac = 0.32 + 0.68*float32(0.5+0.5*math.Sin(phase+float64(i)*1.9))
+				} else if playing {
+					frac = []float32{0.48, 0.82, 0.56}[i]
 				}
+				bh := max(float32(3.5), frac*r.H)
+				x := r.X + float32(i)*(barW+gap)
+				y := r.Y + r.H - bh
+				p.Fill(ui.Rect{X: x, Y: y, W: barW, H: bh}, playbarWarmYellow, barW/2)
+			}
+			if active {
+				p.RepaintAfter(playbarFramePeriod)
+			}
+		})
+
+		playbarBtn("compact-play", func() *ui.SVG {
+			if a.ps.playing.Get() {
+				return iconPause
+			}
+			return iconPlay
+		}, 15, func() style.Color { return white }, T("Play/Pause"), pl.TogglePlay)
+
+		playbarBtn("playbar-expand", func() *ui.SVG { return iconMaximize2 }, 14.5, func() style.Color {
+			return style.Hex("#b4b4ba")
+		}, T("Expand Playbar"), func() {
+			a.playbarExpanded.Set(true)
+		})
+	})
+}
+
+// playerBar renders the progressive 72pt bottom frosted mist, the centered
+// floating dark frosted glass Playbar capsule (with centered 340ms width-morph
+// collapse to 328pt), and the Local Music "+ Add" / "+" floating controls.
+func (a *app) playerBar(npCovered *ui.Memo[bool]) {
+	c := ui.Current()
+	winSize := c.Size()
+
+	hasTrack := ui.NewMemo(func() bool {
+		return a.ps.track.Get() != nil
+	})
+	isLocal := ui.NewMemo(func() bool {
+		lib := a.libSig.Get()
+		return lib != nil && lib.id == local.ID
+	})
+	idleAddVisible := ui.NewMemo(func() bool {
+		if hasTrack.Get() || !isLocal.Get() {
+			return false
+		}
+		return a.route.Get().page != pagePlugins
+	})
+
+	// Subtle progressive 72pt bottom frosted mist so scrolling covers dissolve under the dock.
+	mistOp := ui.AnimateTo(func() float32 {
+		if hasTrack.Get() || idleAddVisible.Get() || a.underBottom.Get() {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: 180 * time.Millisecond})
+
+	ui.Box().Key("bottom-mist").Style(
+		style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0),
+		style.Height(bottomMistHeight),
+		ui.LiveOpacity(mistOp),
+	).PassThrough(true).Children(func() {
+		ui.Box().Style(
+			style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
+		).PassThrough(true).Material(glass.Blur{
+			Radius: 12,
+			Mask:   bottomMistMask,
+		})
+		ui.Box().Style(
+			style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
+			ui.GradientFill(bottomMistFade),
+		).PassThrough(true)
+	})
+
+	// Single morph value driving the 340ms centered width transition (900pt <-> 328pt).
+	morph := ui.AnimateTo(func() float32 {
+		if a.playbarExpanded.Get() {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: 340 * time.Millisecond, Ease: ui.EaseInOut})
+
+	// Smoothly show/hide the active Playbar dock and idle "+ Add" pill.
+	dockIn := ui.AnimateTo(func() float32 {
+		if hasTrack.Get() {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: 300 * time.Millisecond, Ease: ui.EaseOut})
+
+	idleIn := ui.AnimateTo(func() float32 {
+		if idleAddVisible.Get() {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: 260 * time.Millisecond, Ease: ui.EaseOut})
+
+	// Idle centered "+ Add" dark frosted pill (Local Music when nothing is playing).
+	ui.Show(func() bool { return idleIn.Get() > 0.01 }, func() {
+		ui.Box().Key("idle-add-layer").Style(
+			style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(playbarBottomInset+4),
+			style.Align(style.Center),
+			ui.LiveOpacity(idleIn),
+			ui.LivePose(func() style.Transform {
+				v := idleIn.Get()
+				return style.Transform{Y: 10 * (1 - v), Scale: 0.86 + 0.14*v}
+			}),
+		).PassThrough(true).Children(func() {
+			addPill := ui.ButtonBase().Key("bottom-add").Style(
+				style.Height(50), style.Padding(0, 28), style.Radius(25),
+				style.Align(style.Center), style.Justify(style.Center), style.Gap(8),
+				style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 22, Color: playbarSurfaceShadow}),
+				style.Hover(style.Scale(1.03)),
+				style.Pressed(style.Scale(0.96)),
+				playbarAddTransition,
+			).Material(glass.Blur{Radius: 24}).Draw(func(p *ui.Painter, r ui.Rect) {
+				paintFrostedCapsule(p, r, 25, playbarSurfaceFill, playbarSurfaceBorder, 0.09, 0.01)
+			}).FocusRing(false).Label(T("Add a Music Folder"))
+			addPill.Children(func() {
+				ui.Icon(iconPlus).Style(style.Width(16), style.Height(16), style.TextColor(white))
+				ui.Text(T("Add")).Style(style.FontSize(14.5), style.FontWeight(600), style.TextColor(white), style.SingleLine(true))
 			})
-			a.volumeButton(p.text.Alpha(0.75))
+			addPill.OnClick(a.addMusicFolder)
+		})
+	})
+
+	// Active floating Playbar dock (centered pill + optional Local Music "+" circle).
+	ui.Show(func() bool { return dockIn.Get() > 0.01 }, func() {
+		ui.Row().Key("playbar-dock").Style(
+			style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(playbarBottomInset),
+			style.Padding(0, 24), style.Justify(style.Center), style.Align(style.Center),
+			ui.LiveOpacity(dockIn),
+			ui.LivePose(func() style.Transform {
+				v := dockIn.Get()
+				if v >= 0.999 {
+					return style.Transform{}
+				}
+				return style.Transform{Y: 24 * (1 - v), Scale: 0.94 + 0.06*v}
+			}),
+		).PassThrough(true).Children(func() {
+			ui.Show(hasTrack, func() {
+				expandedW := func() float32 {
+					w := winSize.Get().Width
+					maxW := float32(playbarMaxW)
+					if w > 0 {
+						avail := w - 56
+						if isLocal.Get() {
+							avail = w - 128
+						}
+						maxW = min(maxW, max(float32(playbarCompactW), avail))
+					}
+					return maxW
+				}
+
+				// Single physical 60pt frosted dark capsule morphing its width around center.
+				pill := ui.Row().Key("playbar-surface").Style(
+					style.Height(playbarPillHeight),
+					style.Width(func() style.Length {
+						m := morph.Get()
+						return style.Length(lerp(playbarCompactW, expandedW(), m))
+					}),
+					style.Radius(playbarPillRadius),
+					style.Padding(0, 14, 0, 8), style.Gap(12), style.Align(style.Center),
+					style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 26, Color: playbarSurfaceShadow}),
+				).Material(glass.Blur{Radius: 24}).Draw(func(p *ui.Painter, r ui.Rect) {
+					paintFrostedCapsule(p, r, playbarPillRadius, playbarSurfaceFill, playbarSurfaceBorder, 0.09, 0.01)
+				})
+
+				pill.Children(func() {
+					ui.DynamicOn(a.ps.track.Get, func(tr *music.Track) {
+						if tr == nil {
+							return
+						}
+						a.playbarTrackInfo(tr, npCovered, morph)
+					})
+
+					// Expanded body: waveform scrubber + full controls, smoothly fading out on collapse.
+					ui.Show(func() bool { return morph.Get() > 0.01 }, func() {
+						expandedBody := ui.Row().Key("playbar-expanded").Style(
+							style.Grow(1), style.Shrink(1), style.MinWidth(0),
+							style.Gap(12), style.Align(style.Center),
+							style.Dynamic(func() style.Attr {
+								if !a.playbarExpanded.Get() || morph.Get() < 0.999 {
+									return style.Overflow(style.Clip)
+								}
+								return style.Attr{}
+							}),
+							ui.LiveOpacity(func() float32 {
+								return clamp01((morph.Get() - 0.2) / 0.6)
+							}),
+						).PassThrough(func() bool { return !a.playbarExpanded.Get() })
+						expandedBody.Children(func() {
+							a.playbarWaveform(&a.barScrub, npCovered, a.playbarExpanded)
+							ui.DynamicOn(a.ps.track.Get, func(tr *music.Track) {
+								a.playbarControls(tr)
+							})
+						})
+					})
+
+					// Compact right controls anchored to the right edge of the same 60pt pill.
+					ui.Show(func() bool { return morph.Get() < 0.99 }, func() {
+						compactRight := ui.Box().Key("playbar-compact").Style(
+							style.Position(style.Absolute), style.Right(12), style.Top(0), style.Bottom(0),
+							style.Justify(style.Center),
+							ui.LiveOpacity(func() float32 {
+								return 1 - clamp01((morph.Get()-0.2)/0.6)
+							}),
+							ui.LivePose(func() style.Transform {
+								return style.Transform{X: clamp01((morph.Get()-0.2)/0.6) * 8}
+							}),
+						).PassThrough(func() bool { return a.playbarExpanded.Get() })
+						compactRight.Children(func() {
+							a.playbarCompactRight(npCovered, a.playbarExpanded)
+						})
+					})
+				})
+
+				// Right circular 60x60 "+" button for Local Music, smoothly shrinking with the pill.
+				ui.Show(func() bool { return isLocal.Get() && morph.Get() > 0.01 }, func() {
+					ui.Box().Key("playbar-add-wrap").Style(
+						style.Height(playbarPillHeight),
+						style.Width(func() style.Length { return style.Length(playbarPillHeight * morph.Get()) }),
+						style.MarginLeft(func() float32 { return 10 * morph.Get() }),
+						style.Align(style.Center), style.Justify(style.Center),
+						ui.LiveOpacity(morph),
+						ui.LivePose(func() style.Transform {
+							m := morph.Get()
+							return style.Transform{Scale: 0.85 + 0.15*m}
+						}),
+					).PassThrough(func() bool { return !a.playbarExpanded.Get() }).Children(func() {
+						addCircle := ui.ButtonBase().Key("playbar-add").Style(
+							style.Width(playbarPillHeight), style.Height(playbarPillHeight),
+							style.Radius(playbarPillRadius),
+							style.Align(style.Center), style.Justify(style.Center),
+							style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 26, Color: playbarSurfaceShadow}),
+							style.Hover(style.Scale(1.05)),
+							style.Pressed(style.Scale(0.94)),
+							playbarAddTransition,
+						).Material(glass.Blur{Radius: 24}).Draw(func(p *ui.Painter, r ui.Rect) {
+							paintFrostedCapsule(p, r, playbarPillRadius, playbarSurfaceFill, playbarSurfaceBorder, 0.09, 0.01)
+						}).FocusRing(false).Label(T("Add a Music Folder"))
+						addCircle.Children(func() {
+							ui.Icon(iconPlus).Style(style.Width(21), style.Height(21), style.TextColor(white))
+						})
+						addCircle.OnClick(a.addMusicFolder)
+					})
+				})
+			})
 		})
 	})
 }

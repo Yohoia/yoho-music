@@ -146,7 +146,7 @@ func (a *app) view() {
 			ui.Box().Key("main").Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(p.bg)).Children(func() {
 				a.content()
 				a.floatingHeader()
-				a.playerBar()
+				a.playerBar(npCovered)
 			})
 		})
 		a.nowPlayingLayer(npOpen)

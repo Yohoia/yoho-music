@@ -308,6 +308,26 @@ func dashedDivider(lineColor style.Color) ui.Element {
 	})
 }
 
+// coverGradients are the 6 diagonal [untitled] fallback gradients for tracks/albums without artwork.
+var coverGradients = [][2]style.Color{
+	{style.Hex("#fa2cd1"), style.Hex("#802be4")},
+	{style.Hex("#1b2838"), style.Hex("#c9a27c")},
+	{style.Hex("#2d3a3a"), style.Hex("#6b8f71")},
+	{style.Hex("#2b1d19"), style.Hex("#8c4a32")},
+	{style.Hex("#1e3c72"), style.Hex("#f6b93b")},
+	{style.Hex("#4a3f55"), style.Hex("#9b72aa")},
+}
+
+// coverGradientFor returns a deterministic 135° diagonal gradient for key.
+func coverGradientFor(key string) ui.LinearGradient {
+	var sum uint32
+	for i := 0; i < len(key); i++ {
+		sum = sum*31 + uint32(key[i])
+	}
+	pair := coverGradients[int(sum)%len(coverGradients)]
+	return ui.LinearGradient{Angle: 135, From: pair[0], To: pair[1]}
+}
+
 // pillButton is a rounded button with an icon and a label.
 func pillButton(icon *ui.SVG, label string, bg, fg style.Color) ui.Element {
 	b := ui.ButtonBase().Style(

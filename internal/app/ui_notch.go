@@ -553,7 +553,7 @@ func (n *notch) expanded(tr *music.Track, openAnim *ui.Animated, wFn func() floa
 					a.artistLinks(tr, white.Alpha(0.55), white).Style(style.FontSize(12.5), style.SingleLine(true))
 				})
 			})
-			a.likeButton(tr, 17, white.Alpha(0.6)).Key("notch-like")
+			a.likeButtonTinted(tr, 17, white.Alpha(0.6), likeHeartDark).Key("notch-like")
 			n.levels(tr, 26, 22, 5)
 		})
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
@@ -562,14 +562,13 @@ func (n *notch) expanded(tr *music.Track, openAnim *ui.Animated, wFn func() floa
 			ui.Text(func() string { return "-" + clock(a.ps.dur.Get()-a.ps.pos.Get()) }).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)), style.Width(34), style.TextAlign(style.End))
 		})
 		ui.Box().Style(style.Margin(-6, 0, 0, 0)).Children(func() {
-			a.transport(white, white.Alpha(0.4), a.pal.accent, 20)
+			a.transport(white, white.Alpha(0.4), playbarWarmYellow, 20)
 		})
 	})
 }
 
 // helloRow says, under the housing, what the notch is, while it greets.
 func (n *notch) helloRow(helloAnim, openAnim *ui.Animated, wFn func() float32) {
-	a := n.a
 	shownFn := func() float32 { return helloAnim.Get() * (1 - openAnim.Get()) }
 	row := ui.Row().Style(
 		style.Position(style.Absolute),
@@ -591,7 +590,7 @@ func (n *notch) helloRow(helloAnim, openAnim *ui.Animated, wFn func() float32) {
 			ui.Text(title).Style(style.FontSize(13.5), style.FontWeight(700), style.SingleLine(true))
 			ui.Text(hint).Style(style.FontSize(11.5), style.TextColor(white.Alpha(0.55)), style.SingleLine(true))
 		})
-		b := ui.ButtonBase().Key("keep").Style(style.Padding(6, 14), style.Radius(999), style.Background(a.pal.accent), style.TextColor(a.pal.onAccent)).FocusRing(false).Label(T("Turn On the Notch Player"))
+		b := ui.ButtonBase().Key("keep").Style(style.Padding(6, 14), style.Radius(999), style.Background(white), style.TextColor(style.Hex("#18181b"))).FocusRing(false).Label(T("Turn On the Notch Player"))
 		b.Children(func() { ui.Text(T("Turn On")).Style(style.FontSize(12.5), style.FontWeight(600)) })
 		b.OnClick(func() {
 			n.keep()
@@ -613,8 +612,8 @@ func (n *notch) idle(openAnim *ui.Animated, wFn func() float32) {
 			style.Align(style.Center),
 			ui.LiveOpacity(func() float32 { return max(0, openAnim.Get()*1.4-0.4) }),
 		).Children(func() {
-			ui.Box().Style(style.Width(36), style.Height(36), style.Radius(10), style.Background(a.pal.accent), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-				ui.Icon(iconNote).Style(style.Width(18), style.Height(18), style.TextColor(a.pal.onAccent))
+			ui.Box().Style(style.Width(36), style.Height(36), style.Radius(10), style.Background(white.Alpha(0.14)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+				ui.Icon(iconNote).Style(style.Width(18), style.Height(18), style.TextColor(white))
 			})
 			ui.Column().Style(style.Grow(1), style.Gap(2)).Children(func() {
 				ui.Text(mygo.App.Name()).Style(style.FontSize(14), style.FontWeight(700))

@@ -516,7 +516,7 @@ func TestVolumePopoverFrames(t *testing.T) {
 		tt.Click("Volume")
 		tt.Advance(time.Second)
 		tt.Frame()
-		if !a.volumeOpen.Peek() || !tt.HasText("63%") {
+		if _, hasMute := tt.Find("Mute"); !a.volumeOpen.Peek() || !hasMute {
 			t.Fatalf("popover not open: %v %q", a.volumeOpen.Peek(), tt.Texts())
 		}
 		img := tt.Image()

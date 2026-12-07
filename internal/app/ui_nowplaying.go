@@ -292,7 +292,16 @@ func (a *app) npFromRect(w, h float32) ui.Rect {
 	if a.npFrom.W > 0 {
 		return a.npFrom
 	}
-	return ui.Rect{X: 21, Y: h - (playerBarHeight+48)/2, W: 48, H: 48}
+	pillW := float32(playbarMaxW)
+	if w > 0 {
+		pillW = min(pillW, max(float32(playbarCompactW), w-56))
+	}
+	return ui.Rect{
+		X: (w-pillW)/2 + 8,
+		Y: h - playbarBottomInset - playbarPillHeight + (playbarPillHeight-playbarCoverSize)/2,
+		W: playbarCoverSize,
+		H: playbarCoverSize,
+	}
 }
 
 // npMorph moves e, a cover of Now Playing, out of the player bar's cover
@@ -341,8 +350,8 @@ func (a *app) npRadius(r, size float32) float32 {
 	return min(lerp(r, npFromRadius, k)/max(0.01, s), size/2)
 }
 
-// npFromRadius is the corner radius of the player bar's cover.
-const npFromRadius = 8
+// npFromRadius is the corner radius of the player bar's circular cover (44x44pt).
+const npFromRadius = 22
 
 // npRise fades e in and lifts it into place as Now Playing opens, once the
 // cover is on its way: the nth of the things that do, one after another,
@@ -618,7 +627,7 @@ func (a *app) nowPlayingBody(artFn func() *artwork, tintFn, accentFn func() styl
 								ui.Text(tr.Name).Style(style.FontSize(22), style.FontWeight(700), style.LetterSpacing(-0.3), style.SingleLine(true))
 								a.artistLinks(tr, white.Alpha(0.6), white, true).Style(style.FontSize(15), style.SingleLine(true))
 							})
-							a.likeButton(tr, 22, white.Alpha(0.7)).Key("np-like")
+							a.likeButtonTinted(tr, 22, white.Alpha(0.7), likeHeartDark).Key("np-like")
 							a.songMenu(tr, 22, white.Alpha(0.7)).Key("np-menu").Style(style.Margin(0, -8, 0, 0))
 						})
 					})
@@ -893,7 +902,7 @@ func (a *app) stageBar(tr *music.Track, artFn func() *artwork, accentFn func() s
 						ui.Text(tr.Name).Style(style.FontSize(14), style.FontWeight(700), style.SingleLine(true))
 						a.artistLinks(tr, white.Alpha(0.55), white).Style(style.FontSize(12), style.SingleLine(true))
 					})
-					a.likeButton(tr, 17, white.Alpha(0.6)).Key("stage-like")
+					a.likeButtonTinted(tr, 17, white.Alpha(0.6), likeHeartDark).Key("stage-like")
 					a.songMenu(tr, 17, white.Alpha(0.6)).Key("stage-menu").Style(style.Margin(0, 0, 0, -10))
 				})
 			})
