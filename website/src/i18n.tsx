@@ -130,7 +130,7 @@ export function LangMenu(props: { path?: string }) {
       >
         <Icon name="globe" size={15} />
         <span class="lang-current">{t('English', '中文')}</span>
-        <Icon name="down" size={12} stroke={2.2} class="lang-chevron" />
+        <Icon name="down" size={12} class="lang-chevron" />
       </button>
       <div class="lang-menu" role="menu" aria-label={t('Language', '语言')} onKeyDown={onMenuKey}>
         <For each={languages}>
@@ -151,9 +151,7 @@ export function LangMenu(props: { path?: string }) {
               }}
             >
               <span>{l.name}</span>
-              <svg class="lang-check" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 12.5 10 17.5 19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
+              <Icon name="check" size={14} class="lang-check" />
             </Link>
           )}
         </For>

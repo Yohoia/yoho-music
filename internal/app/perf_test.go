@@ -101,6 +101,59 @@ func TestHomeFrameBudget(t *testing.T) {
 	}
 }
 
+// Settings and refresh feedback finish after input and schedule no animation with reduced motion.
+func TestIconButtonMotionFrameBudget(t *testing.T) {
+	for _, reduced := range []bool{false, true} {
+		name := "full-motion"
+		if reduced {
+			name = "reduced-motion"
+		}
+		t.Run(name, func(t *testing.T) {
+			checks := 0
+			a := newTestApp()
+			tt := ui.NewTester(func() {
+				ui.Row().Children(func() {
+					a.headerActionButton(iconSettings, T("Settings"), "settings-trigger", nil, a.openSettings)
+					refreshButton(T("Check for Updates"), func() { checks++ })
+				})
+			}, 420, 100)
+			tt.SetReduceMotion(reduced)
+			settled(tt)
+			if tt.FrameRequested() {
+				t.Fatal("untouched icon buttons request a frame")
+			}
+
+			if err := tt.Hover(T("Settings")); err != nil {
+				t.Fatal(err)
+			}
+			if tt.Animating() == reduced {
+				t.Errorf("settings button animating after hover = %t", tt.Animating())
+			}
+
+			if err := tt.Hover(T("Check for Updates")); err != nil {
+				t.Fatal(err)
+			}
+			settled(tt)
+			for i := 1; i <= 2; i++ {
+				if err := tt.Click(T("Check for Updates")); err != nil {
+					t.Fatal(err)
+				}
+				if checks != i {
+					t.Fatalf("%d refresh clicks invoked %d checks", i, checks)
+				}
+				if tt.Animating() == reduced {
+					t.Errorf("refresh button animating after click = %t", tt.Animating())
+				}
+			}
+
+			settled(tt)
+			if tt.FrameRequested() {
+				t.Error("icon buttons request a frame after settling")
+			}
+		})
+	}
+}
+
 // Another song's backdrop fades in over the last one's, which is then let
 // go, so that the backdrop stops asking for frames.
 func TestBackdropFadeEnds(t *testing.T) {

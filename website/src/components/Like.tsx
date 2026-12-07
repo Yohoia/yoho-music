@@ -15,7 +15,7 @@ export function Like() {
       aria-label={liked() ? t('Remove from Liked Songs', '取消喜欢') : t('Add to Liked Songs', '喜欢')}
       onClick={() => setLiked(!liked())}
     >
-      <Icon name="heart" size={16} />
+      <Icon name={liked() ? 'heart' : 'heartOutline'} size={16} />
       <span class="burst" aria-hidden="true">
         <For each={[0, 1, 2, 3, 4, 5]}>{(i) => <i style={{ '--a': `${i * 60}deg` }} />}</For>
       </span>

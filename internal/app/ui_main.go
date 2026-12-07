@@ -651,12 +651,12 @@ func (a *app) headerActionButton(icon *ui.SVG, label, key string, active func() 
 			return s.Transparent
 		}),
 		s.Hover(s.Background(p.hover)),
-		s.Pressed(s.Scale(0.94)),
-		headerBtnTransition,
+		iconButtonFeedback(headerBtnTransition, 0.94),
 	).FocusRing(false).Label(label).Tooltip(label)
+	pose := buttonIconPose(b, icon)
 	b.Children(func() {
 		ui.Icon(icon).Style(
-			s.Width(15), s.Height(15),
+			s.Width(15), s.Height(15), pose,
 			s.TextColor(func() s.Color {
 				if isActive() {
 					return p.text
@@ -721,11 +721,11 @@ func (a *app) detailHeader() {
 				s.Background(p.sidebar),
 				s.BorderWidth(1), s.BorderColor(p.barLine),
 				s.Hover(s.Background(p.hover)),
-				s.Pressed(s.Scale(0.94)),
-				headerBtnTransition,
+				iconButtonFeedback(headerBtnTransition, 0.94),
 			).FocusRing(false).Label(T("Back")).Tooltip(T("Back"))
+			pose := buttonIconPose(back, iconBack)
 			back.Children(func() {
-				ui.Icon(iconBack).Style(s.Width(14), s.Height(14), s.TextColor(p.muted))
+				ui.Icon(iconBack).Style(s.Width(14), s.Height(14), s.TextColor(p.muted), pose)
 			})
 			back.OnClick(a.detailBack)
 		})
@@ -1081,7 +1081,7 @@ var builtinPages = map[string]struct {
 }{
 	"home":        {pageHome, "", "Home", func() *ui.SVG { return iconCompass }},
 	"playlists":   {pagePlaylists, "playlists", "Playlists", func() *ui.SVG { return iconPlaylist }},
-	"liked":       {pageLiked, "liked", "Liked Songs", func() *ui.SVG { return iconHeart }},
+	"liked":       {pageLiked, "liked", "Liked Songs", func() *ui.SVG { return iconHeartFill }},
 	"savedAlbums": {pageSavedAlbums, "savedAlbums", "Saved Albums", func() *ui.SVG { return iconBookmark }},
 	"stations":    {pageStations, "stations", "Radio", func() *ui.SVG { return iconRadio }},
 	"shows":       {pageShows, "shows", "Podcasts", func() *ui.SVG { return iconPodcast }},

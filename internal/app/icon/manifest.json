@@ -1,0 +1,267 @@
+{
+  "repository": "https://github.com/kubai087/kubai-icons.git",
+  "tag": "v3.0.1",
+  "commit": "cfd35f0a53969ad6c08668f25945ad55a03fb0b4",
+  "license": "MIT",
+  "style": "line",
+  "stroke": 1.75,
+  "color": "currentColor",
+  "files": {
+    "arrow-right.svg": {
+      "variant": "fill",
+      "sha256": "6a67f6c68a8ecfcf61435c29778135410d0536657d8402844aa011fe71022a8b"
+    },
+    "bookmark.svg": {
+      "variant": "fill",
+      "sha256": "b76838d757e28f5b380974b86741a8a674aef0dc11b2e55ddd7f577c10d11c36"
+    },
+    "calendar.svg": {
+      "variant": "fill",
+      "sha256": "eec73ffdca0eb056a121cda5b93b31bb7490d6289c04f89b344d53869d9dcf10"
+    },
+    "chart-bar.svg": {
+      "variant": "fill",
+      "sha256": "71d326b4aba1aba2c20a6fa49270fbaadd92625614bcc0c0d0266cac3d8781ed"
+    },
+    "check.svg": {
+      "variant": "fill",
+      "sha256": "3aec83e8a1ad543fd012015b01fac25598a06eb1c26cf7d7076d863cd662eadb"
+    },
+    "chevron-down.svg": {
+      "variant": "fill",
+      "sha256": "55d74579e3966bce46099cdd1af85be52754e553eef8f6b83fe9c6be7cabf78a"
+    },
+    "chevron-left.svg": {
+      "variant": "fill",
+      "sha256": "012b035e156d98fbacc174c3827d5460b22792ec4ee78e13e59ea9559f2ff1a7"
+    },
+    "clock.svg": {
+      "variant": "fill",
+      "sha256": "c5dd36213c212cef7a6d9f11a9946dcf53fe5c7ce6e074712a5a41f36f695664"
+    },
+    "compass.svg": {
+      "variant": "fill",
+      "sha256": "80c6f577e56e02a6b544484a63efda691ae0e42c67d4961ea3b634370096ec1c"
+    },
+    "database.svg": {
+      "variant": "fill",
+      "sha256": "412ca1cfc25805632125882e7d052da68c2cb7a14c2cad6d78bc0dbe7db4fe9e"
+    },
+    "disc.svg": {
+      "variant": "fill",
+      "sha256": "1a07f45a8f65e87cef7eb1254d57fd62b74f0fe254aca379386b272fed171048"
+    },
+    "download.svg": {
+      "variant": "fill",
+      "sha256": "91efe22d29ef21bc051ab6fa5a9f9d443ee737567270b191c9da7a40258934b9"
+    },
+    "flask.svg": {
+      "variant": "fill",
+      "sha256": "3fc9549a3f193ef93eb1fee5b72840de31c06fedcd07bdd3598d85768c53cd60"
+    },
+    "folder.svg": {
+      "variant": "fill",
+      "sha256": "c3be2f0cda654364bcb46befd2259c2decf8cf262736a54516f18f0af6e8e959"
+    },
+    "globe.svg": {
+      "variant": "fill",
+      "sha256": "9b6714d8000cd15e648ac0fc1d4c67f47efab7633f7504f2e992a60c8d832f71"
+    },
+    "heart.svg": {
+      "variant": "fill",
+      "sha256": "daee378290bbfecef8fcaa7672be79d76d17070fd9fe7c8d5f8d0377e413b1f2"
+    },
+    "history.svg": {
+      "variant": "fill",
+      "sha256": "050673fb478a9ba145c525100ba4244c92924fc9d3093fb39f52382965c4f6fc"
+    },
+    "laptop.svg": {
+      "variant": "fill",
+      "sha256": "4b060775791f9f52966e64f6b8b34935ef5a9c15e31235a84a4766c356122322"
+    },
+    "log-out.svg": {
+      "variant": "fill",
+      "sha256": "3c5d2150f3e46914d48e83344534064c95e40485e1037fa64da7a3d373979946"
+    },
+    "maximize.svg": {
+      "variant": "fill",
+      "sha256": "98eef657e63c26ae8f96a94399eeb14fdb7677f548dd7de1d398805678e8d96b"
+    },
+    "message-circle.svg": {
+      "variant": "fill",
+      "sha256": "bac9c7ce5d9d7bad514ff0ec386a8fe7a4c9700fa6af300413c432ebf247a482"
+    },
+    "message-square-text.svg": {
+      "variant": "fill",
+      "sha256": "5c04fb8d075290da2438a4756110a6529f660b0b110378c26195f532cc7a0db2"
+    },
+    "minimize.svg": {
+      "variant": "fill",
+      "sha256": "dfc2ba2f8eea082ba224d6fb2f516076785c2c64ef63a1c1730f81f0517e273b"
+    },
+    "monitor.svg": {
+      "variant": "fill",
+      "sha256": "d4270f7a447cf1b032aecac71bd7d7be513d18233edd5ec09aa8f1dd213069fe"
+    },
+    "moon.svg": {
+      "variant": "fill",
+      "sha256": "e76bc246dad2290e10c73081e3ebb6d92bab4f640039582b90ea0bf454286312"
+    },
+    "more-horizontal.svg": {
+      "variant": "fill",
+      "sha256": "933b00b50587ba4d464e988354fab8f02d747444b8ff3ec17fbde18471a26c8c"
+    },
+    "music-2.svg": {
+      "variant": "fill",
+      "sha256": "57ee90772cf9df813dcf86f2bdc0c6630bde529bca21963f89a2c60a13cbe8cd"
+    },
+    "pause.svg": {
+      "variant": "fill",
+      "sha256": "2e22b744a5a7f75ec51752e797ae3320b552c42b31838e56e1e15565c47c3a32"
+    },
+    "play.svg": {
+      "variant": "fill",
+      "sha256": "b63ae0a66ff1fba788332bdb8bbab78ff6ab2e0b9f01d9ac09d39e761bccc2cf"
+    },
+    "playlist.svg": {
+      "variant": "fill",
+      "sha256": "49fc8fbf4b24d9b42ba816488d58096c124871e2592490bbd0b43f91a7db0019"
+    },
+    "plus.svg": {
+      "variant": "fill",
+      "sha256": "74b9d1a34c7aeb6aa77983afb464e6e2d30c738d620c03b37dc2d1504d1d5909"
+    },
+    "podcast.svg": {
+      "variant": "fill",
+      "sha256": "acd47a6945f8d3c90b4f0d31f484024e467a26a3f71e5fda9209b74aa6ed3a61"
+    },
+    "puzzle.svg": {
+      "variant": "fill",
+      "sha256": "40e468be0e3da39647f560f72ff56b0952eda4b330011f8f2c59d15d48f933aa"
+    },
+    "qr-code.svg": {
+      "variant": "fill",
+      "sha256": "e247ee9fca58572d81961407ddcfc10b38c9f5a62bc612550823e41d5c100e01"
+    },
+    "radio-tower.svg": {
+      "variant": "fill",
+      "sha256": "df12fd64e8f7aabde5fc0cae82778cc32aa41a4c235b35ef61ff7f0448f87976"
+    },
+    "repeat.svg": {
+      "variant": "fill",
+      "sha256": "f0740bfbd38377e0deac19478a4f311ed4bdcd48d11b6176caab1c790904220a"
+    },
+    "repeat-1.svg": {
+      "variant": "fill",
+      "sha256": "c88c3bdfd287798e450c618bba0f4e5eaf5062a6a9630fc481b69c9225ba57ce"
+    },
+    "rotate-cw.svg": {
+      "variant": "fill",
+      "sha256": "15610ffbea8cc37886c44fd050572e2769cda403ae5f9b8f3b6991cae10361c8"
+    },
+    "rows.svg": {
+      "variant": "fill",
+      "sha256": "bee680db86109caf362a19d2e5cd01b21b80c134e024272452b17f165e297461"
+    },
+    "search.svg": {
+      "variant": "fill",
+      "sha256": "09e4cd6c185bc0b65bb1b1b52f2f0e9a70360e5da2fca4328b1371b6b6ad05cb"
+    },
+    "settings.svg": {
+      "variant": "fill",
+      "sha256": "338cc07680dfe051851013ac6048ed698296821290ce5bffaabad5b38f031e33"
+    },
+    "shuffle.svg": {
+      "variant": "fill",
+      "sha256": "ac59609719e5ed9c8b3b5d4eb4b7bbc668614c8a1c7b360162b8ee205058d30b"
+    },
+    "skip-back.svg": {
+      "variant": "fill",
+      "sha256": "ee9eed9371cc1f7a3634f2ac278398b932bd8cbe0958c26fa0d12f5530807e17"
+    },
+    "skip-forward.svg": {
+      "variant": "fill",
+      "sha256": "d5c1c30fab3f5e281b75da738d110542316f72909781154fe2d7519599d47532"
+    },
+    "sparkle.svg": {
+      "variant": "fill",
+      "sha256": "96144bece0d011d36830e1e338859be66e88081bacf4a9ea259f3a6153461862"
+    },
+    "star.svg": {
+      "variant": "fill",
+      "sha256": "15e868c7d671000c8748bbb02b10c19261c09bee9cf125e48ee08cd10b48318a"
+    },
+    "store.svg": {
+      "variant": "fill",
+      "sha256": "d3a1148635da3e580fb709356587485b278b6cd5f94b79cfa3adf48b2f8cee2d"
+    },
+    "subtitles.svg": {
+      "variant": "fill",
+      "sha256": "ceb9e1f96638422dc6ea256a0ab64daca1bbd1dd005f9857696c17b75ff181a5"
+    },
+    "sun.svg": {
+      "variant": "fill",
+      "sha256": "d5c0f661b37945a4e9662ebd6121e7137e6f87f569ffd022a4794ef7f2161578"
+    },
+    "terminal.svg": {
+      "variant": "fill",
+      "sha256": "a97474c7397b64826cdfd5642ea7628510dfcbee9694840a0464ab9ed8edf0f5"
+    },
+    "thumbs-up.svg": {
+      "variant": "fill",
+      "sha256": "97f65712f5b9563f2e5cb721acd6b2329dddbe854653cacdbdcba27d9092ad90"
+    },
+    "user.svg": {
+      "variant": "fill",
+      "sha256": "d09b0e364b0a82d063ddb00b65eddc038ea30f804129e4c805eaebe8a9264572"
+    },
+    "volume.svg": {
+      "variant": "fill",
+      "sha256": "1f62efaa1cb7bb1dc284ad9124734b0acf16d843f1378cb97d205e6b5e44e3ea"
+    },
+    "volume-1.svg": {
+      "variant": "fill",
+      "sha256": "f4f40f81e6ae6d02666ad315943380969fb8a00465d724c83941bfeeda80b45c"
+    },
+    "volume-2.svg": {
+      "variant": "fill",
+      "sha256": "177dc303b203b04c5bdbbb2f2d3a1cf597ed11fbd4d5fa7c8b3a5b54410a8c8b"
+    },
+    "volume-x.svg": {
+      "variant": "fill",
+      "sha256": "3f58cdfd69268eac625705d494f79873f5b0b78678fcfb2b478806dc579bd899"
+    },
+    "x.svg": {
+      "variant": "fill",
+      "sha256": "c5d26d6d6b0d2d880b4c96ddd3d1877362420b2062b7e4a224c925d15f3a2d3d"
+    },
+    "zap.svg": {
+      "variant": "fill",
+      "sha256": "d93b4642ae0e6f5b7f148015c56b373458951404c763055f51796d06b0fceb35"
+    },
+    "outline/heart.svg": {
+      "variant": "outline",
+      "sha256": "3181470a72f71375578f17b4002278d589f6da16d7934598d5ec773d8ab8aa27"
+    },
+    "outline/message-square-text.svg": {
+      "variant": "outline",
+      "sha256": "324c6695a129d748540e84ec445563a86c75ab95e35f1f6bc3c9b6a9def6ccfe"
+    },
+    "outline/repeat.svg": {
+      "variant": "outline",
+      "sha256": "f0740bfbd38377e0deac19478a4f311ed4bdcd48d11b6176caab1c790904220a"
+    },
+    "outline/rows.svg": {
+      "variant": "outline",
+      "sha256": "7548b52391e637071f30118e53107384f12c0c4657346c29ee1dedb5d7091d54"
+    },
+    "outline/shuffle.svg": {
+      "variant": "outline",
+      "sha256": "ac59609719e5ed9c8b3b5d4eb4b7bbc668614c8a1c7b360162b8ee205058d30b"
+    },
+    "outline/thumbs-up.svg": {
+      "variant": "outline",
+      "sha256": "abfc4e07d9313605c929d27c02830e4ce88025d2f35b34188f9c163c39556ba4"
+    }
+  }
+}

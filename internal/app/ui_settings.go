@@ -239,7 +239,7 @@ func (a *app) settingsView() {
 				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
 					ui.Text(mygo.App.Name()).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.text), style.SingleLine(true))
 					if v := mygo.App.Version(); v != "" {
-						ui.Text("v" + v).Style(style.Font("SF Mono"), style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.muted), style.SingleLine(true))
+						ui.Text("v"+v).Style(style.Font("SF Mono"), style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.muted), style.SingleLine(true))
 					}
 				})
 			})
