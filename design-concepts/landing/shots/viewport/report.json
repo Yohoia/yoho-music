@@ -1,0 +1,191 @@
+[
+  {
+    "file": "01-liner-notes-1440x900.png",
+    "target": "design-concepts/landing/01-liner-notes.html",
+    "name": "01-liner-notes",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": []
+  },
+  {
+    "file": "01-liner-notes-390x844.png",
+    "target": "design-concepts/landing/01-liner-notes.html",
+    "name": "01-liner-notes",
+    "state": null,
+    "size": "390x844",
+    "zoom": 1,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": []
+  },
+  {
+    "file": "02-acoustic-chamber-1440x900.png",
+    "target": "design-concepts/landing/02-acoustic-chamber.html",
+    "name": "02-acoustic-chamber",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": []
+  },
+  {
+    "file": "02-acoustic-chamber-390x844.png",
+    "target": "design-concepts/landing/02-acoustic-chamber.html",
+    "name": "02-acoustic-chamber",
+    "state": null,
+    "size": "390x844",
+    "zoom": 1,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": []
+  },
+  {
+    "file": "03-swiss-label-1440x900.png",
+    "target": "design-concepts/landing/03-swiss-label.html",
+    "name": "03-swiss-label",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": []
+  },
+  {
+    "file": "03-swiss-label-390x844.png",
+    "target": "design-concepts/landing/03-swiss-label.html",
+    "name": "03-swiss-label",
+    "state": null,
+    "size": "390x844",
+    "zoom": 1,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": []
+  },
+  {
+    "file": "sheet.png",
+    "width": 3968,
+    "height": 924,
+    "columns": 6,
+    "items": [
+      {
+        "naturalWidth": 1440,
+        "naturalHeight": 900,
+        "scale": 1,
+        "renderScale": 0.4444444444444444,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900
+        },
+        "width": 640,
+        "height": 400,
+        "labelHeight": 32,
+        "x": 24,
+        "y": 24,
+        "label": "01-liner-notes · 1440x900",
+        "labelY": 432
+      },
+      {
+        "naturalWidth": 390,
+        "naturalHeight": 844,
+        "scale": 1,
+        "renderScale": 1,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844
+        },
+        "width": 390,
+        "height": 844,
+        "labelHeight": 32,
+        "x": 805,
+        "y": 24,
+        "label": "01-liner-notes · 390x844",
+        "labelY": 876
+      },
+      {
+        "naturalWidth": 1440,
+        "naturalHeight": 900,
+        "scale": 1,
+        "renderScale": 0.4444444444444444,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900
+        },
+        "width": 640,
+        "height": 400,
+        "labelHeight": 32,
+        "x": 1336,
+        "y": 24,
+        "label": "02-acoustic-chamber · 1440x900",
+        "labelY": 432
+      },
+      {
+        "naturalWidth": 390,
+        "naturalHeight": 844,
+        "scale": 1,
+        "renderScale": 1,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844
+        },
+        "width": 390,
+        "height": 844,
+        "labelHeight": 32,
+        "x": 2117,
+        "y": 24,
+        "label": "02-acoustic-chamber · 390x844",
+        "labelY": 876
+      },
+      {
+        "naturalWidth": 1440,
+        "naturalHeight": 900,
+        "scale": 1,
+        "renderScale": 0.4444444444444444,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900
+        },
+        "width": 640,
+        "height": 400,
+        "labelHeight": 32,
+        "x": 2648,
+        "y": 24,
+        "label": "03-swiss-label · 1440x900",
+        "labelY": 432
+      },
+      {
+        "naturalWidth": 390,
+        "naturalHeight": 844,
+        "scale": 1,
+        "renderScale": 1,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844
+        },
+        "width": 390,
+        "height": 844,
+        "labelHeight": 32,
+        "x": 3429,
+        "y": 24,
+        "label": "03-swiss-label · 390x844",
+        "labelY": 876
+      }
+    ],
+    "issues": []
+  }
+]

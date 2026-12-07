@@ -1,0 +1,104 @@
+[
+  {
+    "file": "liner-notes.png",
+    "target": "/Users/yohoia/orca/workspaces/yoho-music/landing-page-concepts/design-concepts/landing/01-liner-notes.html",
+    "name": "01 · 纸面唱片行 Liner Notes",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "thumb": true,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": []
+  },
+  {
+    "file": "acoustic-chamber.png",
+    "target": "/Users/yohoia/orca/workspaces/yoho-music/landing-page-concepts/design-concepts/landing/02-acoustic-chamber.html",
+    "name": "02 · 声学暗房 Acoustic Chamber",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "thumb": true,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": []
+  },
+  {
+    "file": "swiss-label.png",
+    "target": "/Users/yohoia/orca/workspaces/yoho-music/landing-page-concepts/design-concepts/landing/03-swiss-label.html",
+    "name": "03 · 瑞士厂牌排印 Kinetic Grid",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "thumb": true,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": []
+  },
+  {
+    "file": "sheet.png",
+    "width": 2000,
+    "height": 480,
+    "columns": 3,
+    "items": [
+      {
+        "naturalWidth": 720,
+        "naturalHeight": 450,
+        "scale": 1,
+        "renderScale": 0.8888888888888888,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 720,
+          "height": 450
+        },
+        "width": 640,
+        "height": 400,
+        "labelHeight": 32,
+        "x": 24,
+        "y": 24,
+        "label": "01 · 纸面唱片行 Liner Notes",
+        "labelY": 432
+      },
+      {
+        "naturalWidth": 720,
+        "naturalHeight": 450,
+        "scale": 1,
+        "renderScale": 0.8888888888888888,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 720,
+          "height": 450
+        },
+        "width": 640,
+        "height": 400,
+        "labelHeight": 32,
+        "x": 680,
+        "y": 24,
+        "label": "02 · 声学暗房 Acoustic Chamber",
+        "labelY": 432
+      },
+      {
+        "naturalWidth": 720,
+        "naturalHeight": 450,
+        "scale": 1,
+        "renderScale": 0.8888888888888888,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 720,
+          "height": 450
+        },
+        "width": 640,
+        "height": 400,
+        "labelHeight": 32,
+        "x": 1336,
+        "y": 24,
+        "label": "03 · 瑞士厂牌排印 Kinetic Grid",
+        "labelY": 432
+      }
+    ],
+    "issues": []
+  }
+]

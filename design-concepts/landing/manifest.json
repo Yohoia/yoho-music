@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "lang": "zh",
+  "round": "01",
+  "candidates": [
+    {
+      "id": "liner-notes",
+      "source": "01-liner-notes.html",
+      "name": "01 · 纸面唱片行 Liner Notes",
+      "concept": "把原生静音听音与本地曲库原样保留做成可翻阅、可试听的实体黑胶唱片内页，用出版级宋体与温暖米白纸底建立安静克制的器物感。",
+      "typography": "Songti SC / New York 展示衬线 + PingFang SC 正文 + SF Mono 规格刻度",
+      "palette": ["#F7F3EC", "#EFE8DC", "#171614", "#B2311E"],
+      "traits": [
+        "通栏刊头上下堆叠",
+        "4 视图封套舞台 + 悬浮波形条",
+        "硬边深墨刘海与离线字幕专章",
+        "零图标 1px 唱片目录式规格行"
+      ],
+      "interactive": true
+    },
+    {
+      "id": "acoustic-chamber",
+      "source": "02-acoustic-chamber.html",
+      "name": "02 · 声学暗房 Acoustic Chamber",
+      "concept": "以深夜 Hi-Fi 声学暗房与原生液态玻璃构建「画面即界面」首屏，顶部真实嵌入可展开的 macOS 刘海播放器，忠于应用原生的深靛蓝氛围色场。",
+      "typography": "SF Pro Display 极轻字重 (300/500) + PingFang SC + SF Mono 遥测刻度",
+      "palette": ["#070B16", "#11182E", "#F3F6FC", "#78A6FF"],
+      "traits": [
+        "画面即界面首屏骨架",
+        "顶置可交互 macOS 刘海岛",
+        "3D 封面高光 + Flow/Steps/Tilt 舞台",
+        "Hi-Fi 声源插槽式 MoeJS 插件切换"
+      ],
+      "interactive": true
+    },
+    {
+      "id": "swiss-label",
+      "source": "03-swiss-label.html",
+      "name": "03 · 瑞士厂牌排印 Kinetic Grid",
+      "concept": "跳出音乐软件常见的暗黑玻璃与复古套路，借瑞士国际主义先锋唱片厂牌排印与 0px 锐利网格，用满版巨字与实时示波波形直呈 Go+MyGo 工程精密感。",
+      "typography": "DIN Condensed 超窄高展示体 + Helvetica Neue / PingFang SC + Menlo 工程等宽",
+      "palette": ["#F3F4F2", "#FFFFFF", "#0C0D0E", "#00703A"],
+      "traits": [
+        "满版大字 + 动态波形示波台",
+        "冷灰白与示波翠绿破局配色",
+        "0px 三段式输入→引擎→输出管线",
+        "高对比纯黑反白刘海与 ASR 矩阵"
+      ],
+      "interactive": true
+    }
+  ]
+}

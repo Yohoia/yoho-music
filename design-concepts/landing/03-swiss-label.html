@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yoho Music — 瑞士厂牌排印 · Kinetic Grid</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
+  <style>
+    :root {
+      --canvas: #F3F4F2;
+      --surface: #FFFFFF;
+      --ink: #0C0D0E;
+      --ink-2: #3E4246;
+      --ink-3: #62686E;
+      --line: rgba(12, 13, 14, 0.16);
+      --line-hard: #0C0D0E;
+      --signal: #00703A;
+      --signal-bright: #18C974;
+      --signal-tint: rgba(0, 112, 58, 0.09);
+      --font-condensed: "DIN Condensed", "Avenir Next Condensed", "Helvetica Neue", "PingFang SC", sans-serif;
+      --font-sans: "Helvetica Neue", "PingFang SC", -apple-system, "Hiragino Sans GB", sans-serif;
+      --font-mono: "Menlo", "SF Mono", "PT Mono", ui-monospace, monospace;
+      --ease-mech: cubic-bezier(0.2, 0.9, 0.2, 1);
+      --max-w: 1320px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; background: var(--canvas); color: var(--ink); }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.65;
+      font-weight: 400;
+      color: var(--ink);
+      background: var(--canvas);
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    img { display: block; max-width: 100%; height: auto; }
+
+    .grid-wrap {
+      width: min(var(--max-w), calc(100% - 48px));
+      margin-inline: auto;
+    }
+
+    /* ── Swiss 0px Architectural Header ── */
+    .swiss-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(243, 244, 242, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line-hard);
+    }
+    .swiss-nav-row {
+      display: grid;
+      grid-template-columns: 240px 1fr auto;
+      align-items: stretch;
+      min-height: 58px;
+    }
+    .swiss-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-right: 20px;
+      border-right: 1px solid var(--line);
+    }
+    .swiss-brand img {
+      width: 28px;
+      height: 28px;
+      border-radius: 5px;
+    }
+    .swiss-brand-txt {
+      font-family: var(--font-condensed);
+      font-size: 24px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      line-height: 1;
+      padding-top: 2px;
+    }
+    .swiss-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      padding: 0 28px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      color: var(--ink-2);
+    }
+    .swiss-links a:hover { color: var(--signal); }
+    .swiss-cta-top {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 24px;
+      background: var(--ink);
+      color: var(--surface);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      transition: background 0.16s var(--ease-mech);
+    }
+    .swiss-cta-top:hover { background: var(--signal); }
+
+    /* ── Hero: Full-Bleed Oversized Typography + Kinetic Waveform Console ── */
+    .swiss-hero {
+      padding: 28px 0 0;
+      border-bottom: 1px solid var(--line-hard);
+    }
+    .hero-top-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      letter-spacing: 0.06em;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .hero-top-strip strong {
+      color: var(--signal);
+      font-weight: 500;
+    }
+
+    .giant-type-block {
+      padding: 24px 0 22px;
+      border-bottom: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 32px;
+      align-items: end;
+    }
+    .hero-display {
+      margin: 0;
+      font-family: var(--font-condensed);
+      font-size: clamp(56px, 8.2vw, 118px);
+      line-height: 0.92;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+    .hero-display .zh-sub {
+      display: block;
+      margin-top: 12px;
+      font-family: var(--font-sans);
+      font-size: clamp(22px, 2.3vw, 32px);
+      line-height: 1.25;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      text-transform: none;
+    }
+    .hero-display .sig-mark { color: var(--signal); }
+
+    .hero-side-brief {
+      border-left: 1px solid var(--line);
+      padding-left: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .hero-side-brief p {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.66;
+      color: var(--ink-2);
+    }
+    .swiss-btn-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .btn-block-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 22px;
+      background: var(--signal);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background 0.16s ease, transform 0.14s var(--ease-mech);
+    }
+    .btn-block-primary:hover { background: var(--ink); }
+    .btn-block-primary:active { transform: translateY(1px); }
+    .btn-block-outline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 18px;
+      border: 1px solid var(--line-hard);
+      font-size: 14px;
+      color: var(--ink);
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .btn-block-outline:hover {
+      background: var(--ink);
+      color: var(--surface);
+    }
+
+    /* Kinetic Oscilloscope Signal Stage (Hero Lower Band) */
+    .signal-console {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+      align-items: stretch;
+    }
+    .signal-left {
+      padding: 24px 32px 28px 0;
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .signal-mode-bar {
+      display: flex;
+      gap: 0;
+      border: 1px solid var(--line-hard);
+      width: fit-content;
+      max-width: 100%;
+      flex-wrap: wrap;
+    }
+    .signal-mode-btn {
+      padding: 9px 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-2);
+      border-right: 1px solid var(--line);
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .signal-mode-btn:last-child { border-right: 0; }
+    .signal-mode-btn.active {
+      background: var(--ink);
+      color: var(--surface);
+    }
+
+    .oscilloscope-box {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      padding: 18px 20px;
+    }
+    .osc-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      margin-bottom: 14px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .osc-meta strong { color: var(--signal); font-weight: 500; }
+    .osc-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 84px;
+      cursor: pointer;
+    }
+    .osc-bars span {
+      flex: 1;
+      background: rgba(12, 13, 14, 0.16);
+      transition: height 0.28s var(--ease-mech), background 0.18s ease;
+    }
+    .osc-bars span.live { background: var(--signal); }
+
+    .signal-readout-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+      gap: 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .signal-readout-row dt { color: var(--ink-3); margin-bottom: 3px; }
+    .signal-readout-row dd { margin: 0; color: var(--ink); font-size: 13px; }
+
+    .signal-right {
+      padding: 24px 0 28px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .signal-shot {
+      background: #141720;
+      padding: 10px;
+      overflow: hidden;
+    }
+    .signal-shot img {
+      width: 100%;
+      aspect-ratio: 552 / 365;
+      object-fit: cover;
+      border-radius: 6px;
+    }
+    .signal-shot-cap {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      gap: 12px;
+    }
+
+    /* ── Section 01: Three-Stage Architectural Pipeline (0px Rows) ── */
+    .swiss-sec { padding: 88px 0; border-bottom: 1px solid var(--line-hard); }
+    .sec-head-grid {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      gap: 32px;
+      align-items: start;
+      margin-bottom: 48px;
+    }
+    .sec-index-no {
+      font-family: var(--font-condensed);
+      font-size: 56px;
+      line-height: 0.9;
+      color: var(--signal);
+      letter-spacing: 0.02em;
+    }
+    .sec-index-label {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      margin-top: 8px;
+      text-transform: uppercase;
+    }
+    .sec-h2 {
+      margin: 0 0 14px;
+      font-size: clamp(30px, 3.4vw, 48px);
+      line-height: 1.15;
+      font-weight: 500;
+      letter-spacing: -0.025em;
+    }
+    .sec-desc {
+      margin: 0;
+      max-width: 60ch;
+      font-size: 16px;
+      color: var(--ink-2);
+    }
+
+    .pipeline-rows {
+      border-top: 2px solid var(--line-hard);
+    }
+    .pipe-row {
+      display: grid;
+      grid-template-columns: 240px 260px minmax(0, 1fr);
+      gap: 32px;
+      padding: 26px 0;
+      border-bottom: 1px solid var(--line);
+      align-items: start;
+    }
+    .pipe-stage {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      color: var(--signal);
+      text-transform: uppercase;
+    }
+    .pipe-title {
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+    .pipe-detail {
+      font-size: 15px;
+      color: var(--ink-2);
+      display: grid;
+      gap: 8px;
+    }
+    .pipe-tags {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    /* ── Section 02: Asymmetric Contact Sheet (2:3 Native Views + Lyric Lab) ── */
+    .contact-sheet {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
+      gap: 0;
+      border-top: 2px solid var(--line-hard);
+      border-bottom: 1px solid var(--line);
+    }
+    .sheet-primary {
+      padding: 28px 32px 28px 0;
+      border-right: 1px solid var(--line);
+    }
+    .sheet-tabs {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+    .sheet-tab {
+      padding: 10px 0;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--ink-3);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: color 0.16s ease, border-color 0.16s ease;
+    }
+    .sheet-tab.active {
+      color: var(--ink);
+      border-bottom-color: var(--signal);
+    }
+    .sheet-frame {
+      background: #141720;
+      padding: 14px;
+    }
+    .sheet-frame img {
+      width: 100%;
+      border-radius: 6px;
+    }
+    .sheet-foot {
+      margin-top: 14px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      color: var(--ink-2);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .sheet-inspector {
+      padding: 28px 0 28px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .kinetic-lyric-box {
+      background: var(--surface);
+      border: 1px solid var(--line-hard);
+      padding: 20px;
+    }
+    .kinetic-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .k-modes { display: inline-flex; gap: 6px; }
+    .k-mode {
+      padding: 3px 9px;
+      border: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-2);
+    }
+    .k-mode.active {
+      background: var(--ink);
+      color: var(--surface);
+      border-color: var(--ink);
+    }
+    .k-lines {
+      display: grid;
+      gap: 8px;
+      min-height: 130px;
+      align-content: center;
+    }
+    .k-line {
+      font-size: 17px;
+      line-height: 1.35;
+      color: rgba(12, 13, 14, 0.56);
+      transition: transform 0.28s var(--ease-mech), color 0.2s ease;
+    }
+    .k-line.on {
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .k-lines[data-m="flow"] .k-line.on { transform: translateX(6px); }
+    .k-lines[data-m="steps"] .k-line:nth-child(2) { padding-left: 14px; }
+    .k-lines[data-m="steps"] .k-line:nth-child(3) { padding-left: 28px; }
+    .k-lines[data-m="steps"] .k-line:nth-child(4) { padding-left: 42px; }
+    .k-lines[data-m="tilt"] .k-line {
+      transform: perspective(480px) rotateY(-10deg) skewY(-1.5deg);
+      transform-origin: left center;
+    }
+    .k-lines[data-m="tilt"] .k-line.on {
+      transform: perspective(480px) rotateY(-2deg) scale(1.03);
+    }
+
+    .specular-mini-row {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr);
+      gap: 16px;
+      align-items: center;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+    }
+    .spec-tile {
+      width: 92px;
+      height: 92px;
+      background: linear-gradient(145deg, #2D60BE, #805F9E 55%, #DC7CA1);
+      position: relative;
+      transition: transform 0.2s var(--ease-mech);
+      cursor: pointer;
+    }
+    .spec-tile::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at var(--sx, 28%) var(--sy, 22%), rgba(255,255,255,0.5), transparent 58%);
+    }
+
+    /* ── Section 03: Hard-Edge Black Inversion Band (Notch + Offline ASR) ── */
+    .black-band {
+      background: var(--ink);
+      color: var(--canvas);
+      padding: 96px 0;
+    }
+    .black-band .sec-index-no { color: var(--signal-bright); }
+    .black-band .sec-index-label,
+    .black-band .sec-desc { color: #B4BAC0; }
+
+    .inversion-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+      gap: 0;
+      border-top: 1px solid rgba(255,255,255,0.22);
+      border-bottom: 1px solid rgba(255,255,255,0.22);
+    }
+    .inv-col { padding: 32px 32px 32px 0; border-right: 1px solid rgba(255,255,255,0.16); }
+    .inv-col-right { padding: 32px 0 32px 32px; }
+
+    .notch-schematic {
+      background: #15171A;
+      border: 1px solid rgba(255,255,255,0.14);
+      padding: 0 20px 24px;
+      margin-bottom: 20px;
+    }
+    .notch-bar-top {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+    .notch-trigger {
+      background: #000000;
+      border: 1px solid rgba(255,255,255,0.16);
+      border-top: 0;
+      border-radius: 0 0 14px 14px;
+      padding: 10px 20px;
+      color: #FFFFFF;
+      min-width: 240px;
+      transition: all 0.28s var(--ease-mech);
+      text-align: left;
+    }
+    .notch-trigger.open {
+      width: 100%;
+      max-width: 400px;
+      padding: 14px 18px;
+    }
+    .notch-line-a {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      gap: 12px;
+    }
+    .notch-signal-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--signal-bright);
+      display: inline-block;
+      margin-right: 8px;
+    }
+    .notch-line-b {
+      display: none;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .notch-trigger.open .notch-line-b { display: flex; }
+
+    .asr-matrix {
+      display: grid;
+      gap: 0;
+      border-top: 1px solid rgba(255,255,255,0.16);
+      margin-top: 18px;
+    }
+    .asr-row {
+      width: 100%;
+      text-align: left;
+      display: grid;
+      grid-template-columns: 74px minmax(0, 1fr);
+      gap: 16px;
+      padding: 15px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+      color: #A7AEB5;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .asr-row.active,
+    .asr-row:hover {
+      background: rgba(24, 201, 116, 0.12);
+      color: #FFFFFF;
+    }
+    .asr-time {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--signal-bright);
+    }
+
+    /* ── Section 04: Zero-Icon 1px Swiss Spec Table (MoeJS Plugins) ── */
+    .plugin-swiss-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      gap: 0;
+      border-top: 2px solid var(--line-hard);
+    }
+    .spec-table-col {
+      padding-right: 36px;
+      border-right: 1px solid var(--line);
+    }
+    .spec-tr {
+      display: grid;
+      grid-template-columns: 148px minmax(0, 1fr);
+      gap: 16px;
+      padding: 18px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+    }
+    .spec-tr strong {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+    .spec-tr span { color: var(--ink-2); }
+
+    .code-swiss-col {
+      padding: 24px 0 24px 36px;
+    }
+    .code-tab-strip {
+      display: flex;
+      gap: 0;
+      border: 1px solid var(--line-hard);
+      width: fit-content;
+      margin-bottom: 16px;
+    }
+    .code-tab-btn {
+      padding: 8px 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      border-right: 1px solid var(--line);
+    }
+    .code-tab-btn:last-child { border-right: 0; }
+    .code-tab-btn.active {
+      background: var(--ink);
+      color: var(--surface);
+    }
+    .swiss-pre {
+      margin: 0;
+      padding: 22px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.72;
+      color: var(--ink);
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    /* ── Poster CTA & Swiss Index Footer ── */
+    .poster-footer {
+      padding: 88px 0 56px;
+    }
+    .poster-banner {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr);
+      gap: 40px;
+      align-items: end;
+      padding-bottom: 56px;
+      border-bottom: 2px solid var(--line-hard);
+    }
+    .poster-big {
+      margin: 0;
+      font-family: var(--font-condensed);
+      font-size: clamp(54px, 7.6vw, 108px);
+      line-height: 0.9;
+      text-transform: uppercase;
+      letter-spacing: -0.01em;
+    }
+    .poster-big .green { color: var(--signal); }
+    .swiss-foot-meta {
+      margin-top: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+    .swiss-foot-links {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .swiss-foot-links a:hover { color: var(--ink); }
+
+    @media (max-width: 960px) {
+      .grid-wrap { width: min(var(--max-w), calc(100% - 32px)); }
+      .swiss-nav-row { grid-template-columns: 1fr auto; }
+      .swiss-cta-top { padding: 0 14px; font-size: 12px; }
+      .swiss-links { display: none; }
+      .swiss-brand { border-right: 0; }
+      .giant-type-block,
+      .signal-console,
+      .sec-head-grid,
+      .pipe-row,
+      .contact-sheet,
+      .inversion-grid,
+      .plugin-swiss-grid,
+      .poster-banner {
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+      .hero-side-brief,
+      .signal-left,
+      .signal-right,
+      .sheet-primary,
+      .sheet-inspector,
+      .inv-col,
+      .inv-col-right,
+      .spec-table-col,
+      .code-swiss-col {
+        border-right: 0;
+        border-left: 0;
+        padding-left: 0;
+        padding-right: 0;
+      }
+      .signal-left { border-bottom: 1px solid var(--line); }
+      .signal-readout-row { grid-template-columns: 1fr; }
+      .spec-tr { grid-template-columns: 1fr; gap: 4px; }
+      .swiss-sec, .black-band, .poster-footer { padding: 60px 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="swiss-header">
+    <div class="grid-wrap swiss-nav-row">
+      <a class="swiss-brand" href="#top">
+        <img src="./assets/logo.svg" alt="Yoho Music Logo" width="28" height="28" />
+        <span class="swiss-brand-txt">YOHO MUSIC</span>
+      </a>
+      <nav class="swiss-links" aria-label="主导航">
+        <a href="#pipeline">01 信号管线</a>
+        <a href="#contact">02 原生视图</a>
+        <a href="#notch-asr">03 刘海与字幕</a>
+        <a href="#spec">04 插件协议</a>
+      </nav>
+      <a class="swiss-cta-top" href="#download">DOWNLOAD MACOS ↗</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero: Oversized Swiss Label Typography + Kinetic Signal Console -->
+    <section class="swiss-hero">
+      <div class="grid-wrap">
+        <div class="hero-top-strip">
+          <span>SPEC. <strong>GO 1.27 + MYGO</strong> · ZERO WEBVIEW · IDLE 0 FPS</span>
+          <span>MACOS 13+ / WINDOWS / LINUX · AGPL-3.0</span>
+        </div>
+
+        <div class="giant-type-block">
+          <h1 class="hero-display">
+            NATIVE SOUND<span class="sig-mark">.</span>
+            <span class="zh-sub">无 WebView 的原生桌面音乐机器。</span>
+          </h1>
+          <div class="hero-side-brief">
+            <p>
+              开箱直播本地 FLAC / ALAC / WAV / Ogg / MP3 / AAC 曲库，其余网易云等全网音源由零构建 MoeJS 沙箱插件扩展。
+            </p>
+            <div class="swiss-btn-row">
+              <a class="btn-block-primary" href="#download">下载 macOS 原生版</a>
+              <a class="btn-block-outline" href="#spec">查看插件协议 →</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="signal-console">
+          <div class="signal-left">
+            <div>
+              <div class="signal-mode-bar" role="tablist" aria-label="切换示波信号源">
+                <button class="signal-mode-btn active" type="button" data-sig="local">01 本地无损</button>
+                <button class="signal-mode-btn" type="button" data-sig="plugin">02 网易云插件</button>
+                <button class="signal-mode-btn" type="button" data-sig="podcast">03 播客离线转写</button>
+              </div>
+            </div>
+
+            <div class="oscilloscope-box">
+              <div class="osc-meta">
+                <span id="oscTitle">SIGNAL · 01 Northern Lights.flac</span>
+                <strong id="oscSpec">24-BIT / 96kHz · DIRECT PCM</strong>
+              </div>
+              <div class="osc-bars" id="oscBars" role="slider" aria-label="交互式波形进度示波器" aria-valuemin="0" aria-valuemax="100" aria-valuenow="52" tabindex="0"></div>
+            </div>
+
+            <dl class="signal-readout-row" id="signalReadout">
+              <div><dt>SOURCE</dt><dd>本地文件夹 · 零转码</dd></div>
+              <div><dt>RENDERER</dt><dd>MyGo 原生 AppKit</dd></div>
+              <div><dt>IDLE COST</dt><dd>0 fps · 静止即休眠</dd></div>
+            </dl>
+          </div>
+
+          <div class="signal-right">
+            <div class="signal-shot">
+              <img id="heroShotImg" src="./assets/view-library.png" alt="Yoho Music 原生界面实时预览" width="552" height="365" />
+            </div>
+            <div class="signal-shot-cap">
+              <span id="heroShotCap">CAPTURE 01 — 原生曲库与灵动悬浮播放栏</span>
+              <span>点击左侧波形可定位进度</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 01: Three-Stage Architectural Pipeline -->
+    <section id="pipeline" class="swiss-sec">
+      <div class="grid-wrap">
+        <div class="sec-head-grid">
+          <div>
+            <div class="sec-index-no">01</div>
+            <div class="sec-index-label">SIGNAL ARCHITECTURE</div>
+          </div>
+          <div>
+            <h2 class="sec-h2">输入、解码、呈现，全链路原生直通。</h2>
+            <p class="sec-desc">拒绝套壳浏览器带来的内存膨胀与帧率抖动，用清晰的三段式原生工程架构守护桌面听感。</p>
+          </div>
+        </div>
+
+        <div class="pipeline-rows">
+          <div class="pipe-row">
+            <div class="pipe-stage">STAGE A · INPUT</div>
+            <div class="pipe-title">多格式本地与沙箱音源</div>
+            <div class="pipe-detail">
+              <div>原生直读本地音频标签、内嵌/目录封面与旁挂 .lrc 歌词；流媒体、网易云歌单、私人电台由 MoeJS 沙箱插件热加载接入。</div>
+              <div class="pipe-tags">FLAC · ALAC · M4A/DASH · WAV · OGG · MP3 · AAC · MOEJS</div>
+            </div>
+          </div>
+
+          <div class="pipe-row">
+            <div class="pipe-stage">STAGE B · ENGINE</div>
+            <div class="pipe-title">Go 1.27 解码与静默帧预算</div>
+            <div class="pipe-detail">
+              <div>暂停与拖拽进度自带柔顺淡出淡入，跨曲目响度均衡，流式曲目落盘缓存以供离线秒播；界面静止时绘制帧率严格归零。</div>
+              <div class="pipe-tags">DISK CACHE · CROSSFADE · LOUDNESS NORM · 0 FPS IDLE</div>
+            </div>
+          </div>
+
+          <div class="pipe-row">
+            <div class="pipe-stage">STAGE C · OUTPUT</div>
+            <div class="pipe-title">系统级 macOS 硬件交互</div>
+            <div class="pipe-detail">
+              <div>顶部刘海迷你播放器悬停即展，配合灵动悬浮波形条、托盘控制、键盘媒体键与浅色/深色/跟随系统三态外观。</div>
+              <div class="pipe-tags">MACOS NOTCH · WAVEFORM BAR · MEDIA KEYS · SESSION RESTORE</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 02: Asymmetric Native Contact Sheet -->
+    <section id="contact" class="swiss-sec">
+      <div class="grid-wrap">
+        <div class="sec-head-grid">
+          <div>
+            <div class="sec-index-no">02</div>
+            <div class="sec-index-label">VISUAL SPECIMENS</div>
+          </div>
+          <div>
+            <h2 class="sec-h2">四种原生形态，同一份轻盈克制。</h2>
+            <p class="sec-desc">自由切换标准曲库、逐字歌词舞台（Flow / Steps / Tilt）、复古黑胶唱盘、磁带卡座与满屏封面墙。</p>
+          </div>
+        </div>
+
+        <div class="contact-sheet">
+          <div class="sheet-primary">
+            <div class="sheet-tabs" role="tablist" aria-label="切换原生界面样本">
+              <button class="sheet-tab active" type="button" data-shot="lyrics">01 逐字歌词舞台</button>
+              <button class="sheet-tab" type="button" data-shot="vinyl">02 黑胶唱盘</button>
+              <button class="sheet-tab" type="button" data-shot="cassette">03 磁带卡座</button>
+              <button class="sheet-tab" type="button" data-shot="library">04 曲库与歌单</button>
+            </div>
+            <div class="sheet-frame">
+              <img id="sheetImg" src="./assets/view-lyrics.png" alt="Yoho Music 原生界面样本" width="552" height="365" />
+            </div>
+            <div class="sheet-foot">
+              <span id="sheetDesc">逐字亮起的歌词舞台，自动取色生成深靛氛围背景，支持满屏封面墙模式。</span>
+              <span style="font-family:var(--font-mono); color:var(--signal);">MYGO REAL CAPTURE</span>
+            </div>
+          </div>
+
+          <aside class="sheet-inspector">
+            <div class="kinetic-lyric-box">
+              <div class="kinetic-head">
+                <span>LYRIC MOTION</span>
+                <div class="k-modes" role="group" aria-label="歌词律动模式">
+                  <button class="k-mode active" type="button" data-m="flow">FLOW</button>
+                  <button class="k-mode" type="button" data-m="steps">STEPS</button>
+                  <button class="k-mode" type="button" data-m="tilt">TILT</button>
+                </div>
+              </div>
+              <div class="k-lines" id="kLines" data-m="flow">
+                <div class="k-line">The sky goes green at the edges</div>
+                <div class="k-line on">And everyone stops to look</div>
+                <div class="k-line">Nobody says a word</div>
+                <div class="k-line">Until the light goes home</div>
+              </div>
+            </div>
+
+            <div class="specular-mini-row">
+              <div class="spec-tile" id="specTile" title="移动指针预览 3D 封面高光"></div>
+              <div>
+                <div style="font-family:var(--font-mono); font-size:12px; color:var(--signal); margin-bottom:4px;">3D COVER SPECULAR + COVER WALL</div>
+                <div style="font-size:14px; color:var(--ink-2);">
+                  封面随指针角度呈现细腻镜面高光；点击即可切换满屏封面墙，用视觉直接漫游专辑库。
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 03: Hard-Edge Black Inversion — Notch & On-Device Podcast ASR -->
+    <section id="notch-asr" class="black-band">
+      <div class="grid-wrap">
+        <div class="sec-head-grid">
+          <div>
+            <div class="sec-index-no">03</div>
+            <div class="sec-index-label">NOTCH &amp; OFFLINE ASR</div>
+          </div>
+          <div>
+            <h2 class="sec-h2">屏幕顶部刘海驻留，本地播客离线转字幕。</h2>
+            <p class="sec-desc">把高频控制折叠进 MacBook 刘海，把高隐私语音识别完全锁在本地 CPU 与神经网络加速引擎内。</p>
+          </div>
+        </div>
+
+        <div class="inversion-grid">
+          <div class="inv-col">
+            <div style="font-family:var(--font-mono); font-size:12px; color:var(--signal-bright); margin-bottom:14px;">MACOS NOTCH PLAYER · HOVER / CLICK SCHEMATIC</div>
+            <div class="notch-schematic">
+              <div class="notch-bar-top">
+                <button class="notch-trigger open" id="swissNotch" type="button" aria-expanded="true">
+                  <div class="notch-line-a">
+                    <span><i class="notch-signal-dot"></i>YOHO NOTCH</span>
+                    <span style="color:#9DA5AE;">点击收起 / 展开</span>
+                  </div>
+                  <div class="notch-line-b">
+                    <div>
+                      <div style="font-weight:500;">Northern Lights</div>
+                      <div style="font-size:12px; color:#9DA5AE;">FLAC · 01:18 / 03:00</div>
+                    </div>
+                    <div style="font-family:var(--font-mono);">⏮ &nbsp; ❚❚ &nbsp; ⏭</div>
+                  </div>
+                </button>
+              </div>
+              <div style="font-family:var(--font-mono); font-size:12px; color:#9DA5AE; text-align:center;">
+                指针靠近屏幕顶部刘海自动展开，移开即静默收拢，全屏写代码不打断视线。
+              </div>
+            </div>
+          </div>
+
+          <div class="inv-col-right">
+            <div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; font-family:var(--font-mono); font-size:12px;">
+              <span style="color:var(--signal-bright);">SHERPA-ONNX 2.0 + QWEN3-ASR + SILERO VAD</span>
+              <span style="color:#9DA5AE;">NETWORK TX: 0 BYTES</span>
+            </div>
+
+            <div class="asr-matrix" role="list">
+              <button class="asr-row" type="button">
+                <span class="asr-time">00:14:02</span>
+                <span>本地播客转字幕运行在你的设备上，音频片段绝不经过任何云端服务器。</span>
+              </button>
+              <button class="asr-row active" type="button">
+                <span class="asr-time">00:14:19</span>
+                <span>通过 Silero VAD 切分人声，再交由 Qwen3-ASR 实时生成中英文同步字幕。</span>
+              </button>
+              <button class="asr-row" type="button">
+                <span class="asr-time">00:14:37</span>
+                <span>原生运行库按需拉取并校验 SHA-256，点击任意时间码立刻定位回听。</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 04: Zero-Icon 1px Swiss Plugin Protocol Table -->
+    <section id="spec" class="swiss-sec">
+      <div class="grid-wrap">
+        <div class="sec-head-grid">
+          <div>
+            <div class="sec-index-no">04</div>
+            <div class="sec-index-label">MOEJS PLUGIN PROTOCOL</div>
+          </div>
+          <div>
+            <h2 class="sec-h2">零构建 JS/TS 插件，细粒度权限白名单。</h2>
+            <p class="sec-desc">一个目录、一份 plugin.json 与单个入口文件，在内置 MoeJS 沙箱中一次编写、全平台原生运行。</p>
+          </div>
+        </div>
+
+        <div class="plugin-swiss-grid">
+          <div class="spec-table-col">
+            <div class="spec-tr">
+              <strong>ZERO BUILD</strong>
+              <span>无需打包工具链，直接编写 JavaScript 或 TypeScript 放进 plugins 目录即刻生效。</span>
+            </div>
+            <div class="spec-tr">
+              <strong>NET SANDBOX</strong>
+              <span>未在 permissions.network 声明的域名一律拒绝 fetch，杜绝后台静默越权请求。</span>
+            </div>
+            <div class="spec-tr">
+              <strong>PROCESS GUARD</strong>
+              <span>调用外部辅助程序必须声明 process 白名单并经用户显式审批，随插件退出自动回收。</span>
+            </div>
+            <div class="spec-tr">
+              <strong>URL SCHEME</strong>
+              <span>通过 yoho-music://install-plugin?repo=owner/repo 一键安装 GitHub 社区插件并每日检更。</span>
+            </div>
+            <div class="spec-tr" style="border-bottom:0;">
+              <strong>I18N FIRST</strong>
+              <span>在 locales/zh-CN.json 放置映射表即可自动翻译设置项、侧栏导航与界面文案。</span>
+            </div>
+          </div>
+
+          <div class="code-swiss-col">
+            <div class="code-tab-strip" role="tablist">
+              <button class="code-tab-btn active" type="button" data-code="manifest">plugin.json</button>
+              <button class="code-tab-btn" type="button" data-code="entry">index.ts</button>
+            </div>
+            <pre class="swiss-pre" id="swissCode">{
+  "id": "netease-music",
+  "name": "网易云音乐",
+  "version": "1.2.0",
+  "minAppVersion": "0.1.20",
+  "main": "index.ts",
+  "playback": "stream",
+  "permissions": {
+    "network": ["music.163.com", "interface.music.163.com"]
+  },
+  "navigation": [
+    { "builtin": "home" },
+    { "title": "每日推荐", "page": "daily", "icon": "sparkles" },
+    { "title": "私人电台", "builtin": "stations" }
+  ]
+}</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Poster CTA & Swiss Index Footer -->
+    <footer id="download" class="poster-footer">
+      <div class="grid-wrap">
+        <div class="poster-banner">
+          <h2 class="poster-big">GET YOHO<br />MUSIC<span class="green">.</span></h2>
+          <div style="display:flex; flex-direction:column; gap:16px; align-items:flex-start;">
+            <p style="margin:0; font-size:15px; color:var(--ink-2);">
+              免费开源（AGPL-3.0）。原生支持 macOS 13+（Apple Silicon / Intel），同时提供 Windows 与 Linux 原生版本。
+            </p>
+            <div class="swiss-btn-row">
+              <a class="btn-block-primary" href="#top">下载 macOS .dmg</a>
+              <a class="btn-block-outline" href="#spec">查看插件协议 →</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="swiss-foot-meta">
+          <span>YOHO MUSIC · GO 1.27 + MYGO · NATIVE DESKTOP AUDIO</span>
+          <div class="swiss-foot-links">
+            <a href="#top">YOHOIA/YOHO-MUSIC</a>
+            <a href="#spec">PLUGIN API</a>
+            <a href="#pipeline">AGPL-3.0</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      // 1. Hero Kinetic Oscilloscope Signal Console
+      var signals = {
+        local: {
+          title: "SIGNAL · 01 Northern Lights.flac",
+          spec: "24-BIT / 96kHz · DIRECT PCM",
+          shot: "./assets/view-library.png",
+          cap: "CAPTURE 01 — 原生曲库与灵动悬浮播放栏",
+          bars: [24,52,78,44,88,64,96,72,38,84,92,56,42,74,98,66,48,82,90,54,36,70,86,62,44,78,60,34],
+          readout: [
+            ["SOURCE", "本地文件夹 · 零转码"],
+            ["RENDERER", "MyGo 原生 AppKit"],
+            ["IDLE COST", "0 fps · 静止即休眠"]
+          ]
+        },
+        plugin: {
+          title: "SIGNAL · 网易云音乐 (MoeJS Sandbox)",
+          spec: "STREAM CACHE · MUSIC.163.COM ONLY",
+          shot: "./assets/view-lyrics.png",
+          cap: "CAPTURE 02 — 插件曲源直连逐字歌词舞台",
+          bars: [42,68,54,84,72,94,62,48,76,88,96,64,52,86,74,90,58,44,78,92,66,50,80,72,56,84,64,46],
+          readout: [
+            ["SANDBOX", "MoeJS 零构建 JS/TS"],
+            ["PERMISSION", "显式域名白名单隔离"],
+            ["CACHE", "听过即存本机秒开"]
+          ]
+        },
+        podcast: {
+          title: "SIGNAL · Episode 42 — Qwen3-ASR",
+          spec: "ON-DEVICE VAD + ASR · 0 B UPLOAD",
+          shot: "./assets/view-cassette.png",
+          cap: "CAPTURE 03 — 本地离线播客转写与卡带机视图",
+          bars: [16,22,64,82,46,20,18,74,90,68,28,16,58,86,72,34,18,62,88,54,22,16,70,84,48,26,18,40],
+          readout: [
+            ["ENGINE", "sherpa-onnx + Qwen3-ASR"],
+            ["PRIVACY", "100% 本机离线推理"],
+            ["VERIFY", "SHA-256 签名校验"]
+          ]
+        }
+      };
+
+      var oscBars = document.getElementById("oscBars");
+      var oscTitle = document.getElementById("oscTitle");
+      var oscSpec = document.getElementById("oscSpec");
+      var readoutEl = document.getElementById("signalReadout");
+      var heroShotImg = document.getElementById("heroShotImg");
+      var heroShotCap = document.getElementById("heroShotCap");
+      var activeSig = "local";
+      var scrubIdx = 14;
+
+      function renderOsc() {
+        var s = signals[activeSig];
+        oscTitle.textContent = s.title;
+        oscSpec.textContent = s.spec;
+        heroShotImg.src = s.shot;
+        heroShotCap.textContent = s.cap;
+        readoutEl.innerHTML = s.readout.map(function (r) {
+          return "<div><dt>" + r[0] + "</dt><dd>" + r[1] + "</dd></div>";
+        }).join("");
+        oscBars.innerHTML = "";
+        s.bars.forEach(function (h, i) {
+          var bar = document.createElement("span");
+          bar.style.height = h + "%";
+          if (i <= scrubIdx) bar.className = "live";
+          bar.addEventListener("click", function () {
+            scrubIdx = i;
+            oscBars.setAttribute("aria-valuenow", String(Math.round((i / (s.bars.length - 1)) * 100)));
+            renderOsc();
+          });
+          oscBars.appendChild(bar);
+        });
+      }
+      renderOsc();
+
+      var sigBtns = document.querySelectorAll(".signal-mode-btn");
+      sigBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          activeSig = btn.getAttribute("data-sig");
+          sigBtns.forEach(function (b) { b.classList.toggle("active", b === btn); });
+          renderOsc();
+        });
+      });
+
+      // 2. Contact Sheet 4-view switcher
+      var shots = {
+        lyrics: { src: "./assets/view-lyrics.png", desc: "逐字亮起的歌词舞台，自动取色生成深靛氛围背景，支持满屏封面墙模式。" },
+        vinyl: { src: "./assets/view-vinyl.png", desc: "原生绘制的复古黑胶唱盘，细腻金属唱臂落针与右侧队列联动。" },
+        cassette: { src: "./assets/view-cassette.png", desc: "复古双卷轴磁带卡座模式，播放与暂停即时物理制动。" },
+        library: { src: "./assets/view-library.png", desc: "清爽原生侧边栏曲库、歌单管理与底部灵动悬浮波形播放栏。" }
+      };
+      var sheetImg = document.getElementById("sheetImg");
+      var sheetDesc = document.getElementById("sheetDesc");
+      var sheetTabs = document.querySelectorAll(".sheet-tab");
+      sheetTabs.forEach(function (t) {
+        t.addEventListener("click", function () {
+          var k = t.getAttribute("data-shot");
+          if (!shots[k]) return;
+          sheetTabs.forEach(function (x) { x.classList.toggle("active", x === t); });
+          sheetImg.src = shots[k].src;
+          sheetDesc.textContent = shots[k].desc;
+        });
+      });
+
+      // 3. Lyric Motion Mode + Specular Cover
+      var kModes = document.querySelectorAll(".k-mode");
+      var kLines = document.getElementById("kLines");
+      kModes.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          kModes.forEach(function (b) { b.classList.toggle("active", b === btn); });
+          kLines.setAttribute("data-m", btn.getAttribute("data-m"));
+        });
+      });
+      var specTile = document.getElementById("specTile");
+      specTile.addEventListener("pointermove", function (e) {
+        var r = specTile.getBoundingClientRect();
+        var x = (e.clientX - r.left) / r.width;
+        var y = (e.clientY - r.top) / r.height;
+        specTile.style.transform = "perspective(400px) rotateX(" + ((0.5 - y) * 16).toFixed(1) + "deg) rotateY(" + ((x - 0.5) * 16).toFixed(1) + "deg)";
+        specTile.style.setProperty("--sx", Math.round(x * 100) + "%");
+        specTile.style.setProperty("--sy", Math.round(y * 100) + "%");
+      });
+      specTile.addEventListener("pointerleave", function () {
+        specTile.style.transform = "none";
+      });
+
+      // 4. Notch Toggle & ASR Rows
+      var swissNotch = document.getElementById("swissNotch");
+      swissNotch.addEventListener("click", function () {
+        var open = swissNotch.classList.toggle("open");
+        swissNotch.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      var asrRows = document.querySelectorAll(".asr-row");
+      asrRows.forEach(function (r) {
+        r.addEventListener("click", function () {
+          asrRows.forEach(function (x) { x.classList.toggle("active", x === r); });
+        });
+      });
+
+      // 5. Plugin Code Tabs
+      var snippets = {
+        manifest: '{\n  "id": "netease-music",\n  "name": "网易云音乐",\n  "version": "1.2.0",\n  "minAppVersion": "0.1.20",\n  "main": "index.ts",\n  "playback": "stream",\n  "permissions": {\n    "network": ["music.163.com", "interface.music.163.com"]\n  },\n  "navigation": [\n    { "builtin": "home" },\n    { "title": "每日推荐", "page": "daily", "icon": "sparkles" },\n    { "title": "私人电台", "builtin": "stations" }\n  ]\n}',
+        entry: 'export async function search({ query, kind, offset }) {\n  const url = `https://music.163.com/api/search?s=${encodeURIComponent(query)}&type=${kind}&offset=${offset}`;\n  const res = await fetch(url);\n  return { tracks: (await res.json()).items, more: false };\n}\n\nexport function lyrics({ id }) {\n  return fetchTimedLyrics(id); // 支持逐字时间轴与双语译文\n}'
+      };
+      var codeTabs = document.querySelectorAll(".code-tab-btn");
+      var swissCode = document.getElementById("swissCode");
+      codeTabs.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var k = btn.getAttribute("data-code");
+          codeTabs.forEach(function (b) { b.classList.toggle("active", b === btn); });
+          swissCode.textContent = snippets[k];
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
