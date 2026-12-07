@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="380" viewBox="0 0 1200 380"
+     role="img" aria-labelledby="title desc">
+  <title id="title">Yoho Music — Native Desktop Music Player</title>
+  <desc id="desc">Yoho Music hero showcasing the vinyl turntable emblem and value proposition: a native desktop music player written in Go 1.27 and MyGo with no WebView, local file playback out of the box, and zero-build JS/TS plugins.</desc>
+
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#191518"/>
+      <stop offset="55%" stop-color="#141214"/>
+      <stop offset="100%" stop-color="#1E1417"/>
+    </linearGradient>
+    <radialGradient id="crimson-glow" cx="956" cy="190" r="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E3122C" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#D80B27" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#141214" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="canvas-clip">
+      <rect width="1200" height="380" rx="24"/>
+    </clipPath>
+
+    <!-- Authentic Yoho Music turntable icon gradients (from website/public/favicon.svg) -->
+    <linearGradient id="icon-body" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="#FF524D"/>
+      <stop offset="100%" stop-color="#D80B27"/>
+    </linearGradient>
+    <radialGradient id="vinyl-disc" cx="330" cy="712" r="560" gradientUnits="userSpaceOnUse">
+      <stop offset="35%" stop-color="#2A2A30"/>
+      <stop offset="95%" stop-color="#17171B"/>
+      <stop offset="100%" stop-color="#0E0E11"/>
+    </radialGradient>
+    <linearGradient id="vinyl-label" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#FF5B5B"/>
+      <stop offset="100%" stop-color="#E3122C"/>
+    </linearGradient>
+    <linearGradient id="tonearm" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E6E3E5"/>
+    </linearGradient>
+    <clipPath id="turntable-squircle">
+      <rect width="1024" height="1024" rx="230"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#canvas-clip)">
+    <!-- Base studio surface -->
+    <rect width="1200" height="380" rx="24" fill="url(#bg-grad)"/>
+    <rect width="1200" height="380" rx="24" fill="url(#crimson-glow)"/>
+
+    <!-- Subtle concentric vinyl grooves radiating from the turntable -->
+    <g fill="none" stroke="#FBF7F1" stroke-opacity="0.05" stroke-width="1.2">
+      <circle cx="956" cy="190" r="188"/>
+      <circle cx="956" cy="190" r="228"/>
+      <circle cx="956" cy="190" r="270"/>
+      <circle cx="956" cy="190" r="316"/>
+      <circle cx="956" cy="190" r="364"/>
+    </g>
+
+    <!-- Subtle outer border -->
+    <rect x="1" y="1" width="1198" height="378" rx="23" fill="none" stroke="#FBF7F1" stroke-opacity="0.09" stroke-width="1.5"/>
+
+    <!-- Left column: project identity and value proposition -->
+    <g id="title-block" transform="translate(58 54)">
+      <!-- Eyebrow pill -->
+      <rect x="0" y="0" width="352" height="34" rx="17" fill="#FF524D" fill-opacity="0.14" stroke="#FF524D" stroke-opacity="0.35" stroke-width="1"/>
+      <circle cx="18" cy="17" r="4.5" fill="#FF524D"/>
+      <text x="33" y="23" fill="#FF8C87" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15.5" font-weight="600" letter-spacing="1.1">GO 1.27 · MYGO · NO WEBVIEW</text>
+
+      <!-- Project Name -->
+      <text x="0" y="118" fill="#FBF7F1" font-family="Georgia,'Songti SC',serif" font-size="72" font-weight="700" letter-spacing="-1.5">Yoho Music</text>
+
+      <!-- Value Proposition -->
+      <text x="0" y="166" fill="#DDD6D1" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="24" font-weight="500">Native desktop music player for macOS, Windows &amp; Linux.</text>
+      <text x="0" y="200" fill="#A9A09B" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="22" font-weight="400">Local files out of the box. Everything else from JS/TS plugins.</text>
+
+      <!-- Divider rule -->
+      <line x1="0" y1="230" x2="704" y2="230" stroke="#FBF7F1" stroke-opacity="0.12" stroke-width="1.2"/>
+
+      <!-- Capability highlights -->
+      <g transform="translate(0 264)" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="16" font-weight="500">
+        <circle cx="6" cy="-6" r="4" fill="#FF524D"/>
+        <text x="19" y="0" fill="#FBF7F1">FLAC · ALAC · MP3 · OGG · WAV</text>
+
+        <circle cx="348" cy="-6" r="4" fill="#FF524D"/>
+        <text x="361" y="0" fill="#D2CAC5">Zero-Build Plugins</text>
+
+        <circle cx="566" cy="-6" r="4" fill="#FF524D"/>
+        <text x="579" y="0" fill="#D2CAC5">On-Device ASR</text>
+      </g>
+    </g>
+
+    <!-- Right column: authentic Yoho Music turntable icon + waveform readout -->
+    <g id="turntable-emblem" transform="translate(822 44)">
+      <!-- Soft shadow plate -->
+      <rect x="6" y="12" width="260" height="260" rx="58" fill="#000000" fill-opacity="0.42"/>
+      <!-- Scaled 1024 -> 260 (0.25390625) -->
+      <g transform="scale(0.25390625)">
+        <g clip-path="url(#turntable-squircle)">
+          <rect width="1024" height="1024" fill="url(#icon-body)"/>
+          <circle cx="330" cy="712" r="560" fill="url(#vinyl-disc)"/>
+          <circle cx="330" cy="712" r="270" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="6"/>
+          <circle cx="330" cy="712" r="330" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="8"/>
+          <circle cx="330" cy="712" r="388" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="6"/>
+          <circle cx="330" cy="712" r="440" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="8"/>
+          <circle cx="330" cy="712" r="200.48" fill="url(#vinyl-label)"/>
+          <circle cx="330" cy="712" r="145" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="4"/>
+          <circle cx="330" cy="712" r="29.12" fill="#FFF6F2"/>
+        </g>
+        <g transform="rotate(127.52 820 214)">
+          <rect width="64" height="52" x="716" y="188" fill="url(#tonearm)" rx="15"/>
+          <rect width="355.83" height="34" x="820" y="197" fill="url(#tonearm)" rx="17"/>
+          <rect width="92" height="56" x="1153.83" y="186" fill="url(#tonearm)" rx="14" transform="rotate(28 1175.83 214)"/>
+        </g>
+        <circle cx="820" cy="214" r="72" fill="url(#tonearm)"/>
+        <circle cx="820" cy="214" r="27" fill="#D9D5D8"/>
+      </g>
+
+      <!-- Subtle repo label under emblem -->
+      <text x="130" y="298" text-anchor="middle" fill="#8C837E" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="16" letter-spacing="0.8">Yohoia/yoho-music · AGPL-3.0</text>
+    </g>
+  </g>
+</svg>

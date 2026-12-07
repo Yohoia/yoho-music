@@ -1,44 +1,75 @@
-# Yoho Music
+<p align="center">
+  <img src="./assets/readme/hero.svg" width="100%" alt="Yoho Music — a native desktop music player written in Go 1.27 and MyGo with no WebView. Local files out of the box, everything else from JS/TS plugins.">
+</p>
 
-A native desktop music player written in Go with [MyGo](https://github.com/egoist/mygo), no WebView. It plays your local files out of the box, and everything else comes from plugins.
+<p align="center">
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#plugins">Plugins</a> ·
+  <a href="#podcast-captions">Podcast Captions</a> ·
+  <a href="#architecture--development">Architecture</a> ·
+  <a href="#license">License</a>
+</p>
 
-## Features
+<p align="center">
+  <img src="./assets/readme/showcase.png" width="100%" alt="Four real Yoho Music views rendered by the native MyGo engine: Library and Playlists, Now Playing word-by-word lyric stage, Retro Vinyl turntable player, and Retro Cassette deck player.">
+</p>
 
-- Local files (MP3, FLAC, Ogg Vorbis, WAV, and ALAC, FLAC or AAC in .m4a and .aac) with tags, covers and `.lrc` lyrics
-- Playlists, liked songs, search, albums and artists
-- Now Playing with lyric stage styles, cover wall, queue, shuffle and repeat
-- Notch player on macOS, tray, media keys
-- Audio cache, fades on pause and seek, loudness normalization
-- Session restore
-- Podcast captions, written down on the device as episodes play
-- English and Simplified Chinese
-- Plugins can add accounts, catalogs, podcasts, stations, comments and pages of their own
+**Yoho Music** is a native desktop music player written in **Go 1.27** with **[MyGo](https://github.com/egoist/mygo)** (`v1.0.0-beta.4`) — **no WebView, no Electron**. It plays your local audio library out of the box with embedded tags, artwork, and `.lrc` lyrics, stays completely idle when nothing moves, and extends to any music service through zero-build JavaScript or TypeScript plugins.
 
-## Build
+---
+
+## Quick Start
+
+Requires **Go 1.27+** and **[Bun](https://bun.sh)** (used by `mygo` to evaluate [`mygo.config.ts`](mygo.config.ts)). Target platforms: **macOS 13+**, **Windows**, and **Linux**.
 
 ```bash
-go tool mygo dev     # run in development
-go tool mygo build   # package into build/
+# Run in development (registers the yoho-music-dev:// URL scheme)
+go tool mygo dev
+
+# Package a native application bundle into build/
+go tool mygo build
+
+# Static checks and unit / UI tests
 go vet ./...
 go test ./internal/...
 ```
 
-The app's macOS signing identity and its update signing key belong to the app's owner: see [mygo.config.ts](mygo.config.ts). The name, bundle identifier, URL schemes and data directories are Yoho Music's.
+> [!NOTE]
+> The macOS signing identity and update signing key belong to the app owner — see [`mygo.config.ts`](mygo.config.ts) and [`RELEASING.md`](RELEASING.md). Bundle identifier (`dev.yoho.music`), URL schemes (`yoho-music://` and `yoho-music-dev://`), and data/cache directories are scoped to Yoho Music.
 
-## Podcast captions
+---
 
-Episodes are written down on the device as they play, with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) and Qwen3-ASR, which the app downloads when the listener asks for them. The sherpa-onnx libraries come from Yoho Music's own `sherpa-onnx-<version>` prerelease, which only changes with that version.
+<a id="features"></a>
+<p align="center">
+  <img src="./assets/readme/section-features.svg" width="100%" alt="01 Built for Native Listening — local formats, lyric stage, macOS notch player, and on-device podcast captions.">
+</p>
 
-```bash
-go run ./scripts/sherpa -sign "Developer ID Application: …"
-gh release create sherpa-onnx-2.0.1 --repo Yohoia/yoho-music --prerelease --latest=false build/sherpa/*
-```
+| Area | What Yoho Music includes |
+| --- | --- |
+| **Local Library** | Plays **MP3**, **FLAC**, **Ogg Vorbis**, **WAV**, and **ALAC / FLAC / AAC** in `.m4a` and `.aac` with tags, embedded/folder covers, and sidecar `.lrc` lyrics. |
+| **Library & Discovery** | Playlists, liked songs, instant search, albums, artists, and source switching between local folders and installed plugins. |
+| **Now Playing** | Word-by-word synced lyric stage with multiple styles, full-screen cover wall, **Retro Vinyl** and **Retro Cassette** player styles, queue, shuffle, and repeat. |
+| **Desktop Integration** | **macOS Notch** mini player (expands on hover), system tray controls, hardware media keys, light/dark/system themes, and full session restore on relaunch. |
+| **Audio Engine** | On-disk audio cache for streamed tracks, smooth crossfades on pause and seek, and loudness normalization across tracks. |
+| **On-Device Captions** | Real-time podcast transcription running locally via [`sherpa-onnx`](https://github.com/k2-fsa/sherpa-onnx) and **Qwen3-ASR** — audio never leaves your machine. |
+| **Languages** | Built-in **English** and **Simplified Chinese (简体中文)** UI, with first-class localization support for plugins. |
 
-An app that ships its own libraries packs and signs them the same way, points `internal/speech/natives.go` at its own release, and signs them with the certificate its app's hardened runtime trusts.
+---
 
-## Plugins
+<a id="plugins"></a>
+<p align="center">
+  <img src="./assets/readme/section-plugins.svg" width="100%" alt="02 Extensible Plugin System — one folder, plugin.json, and JS/TS with zero build step and scoped permissions.">
+</p>
 
-A plugin is a folder in the app's `plugins` directory (Plugins in the sidebar > + > Show Plugins Folder) with a `plugin.json` and one JavaScript or TypeScript file. Plugins in the sidebar lists those others published on GitHub, the repositories with the `yoho-music-plugin` topic, to install with a click; or install one with its + from GitHub, by its repository or its address, or from its folder or a zip of it on this computer, or drop the folder in by hand. Remove one from its ⋯ menu there. There's nothing to build, and the same plugin runs on every platform. [`examples/demo-plugin`](examples/demo-plugin) does everything a plugin can with made-up data: copy it to start.
+A plugin is just a folder inside Yoho Music's `plugins` directory (**Plugins > + > Show Plugins Folder**) containing a `plugin.json` manifest and a single JavaScript or TypeScript entry file. There is **nothing to build**, the same plugin runs across macOS, Windows, and Linux inside the embedded MoeJS runtime, and every host network domain or external binary must be explicitly declared.
+
+- **Install from GitHub:** Browse community plugins tagged with the `yoho-music-plugin` topic directly in the sidebar, install by `owner/repo` or URL, or link with `yoho-music://install-plugin?repo=owner/repo` (`yoho-music-dev://` during `mygo dev`).
+- **Start from a working reference:** Copy [`examples/demo-plugin`](examples/demo-plugin) — it implements every plugin capability with sample data.
+
+### Minimal Plugin Example
+
+**`plugin.json`**
 
 ```json
 {
@@ -50,7 +81,9 @@ A plugin is a folder in the app's `plugins` directory (Plugins in the sidebar > 
   "icon": "icon.png",
   "playback": "stream",
   "permissions": { "network": ["api.example.com"] },
-  "settings": [{ "key": "apiKey", "label": "API Key", "help": "From your account page", "link": "https://example.com/keys" }],
+  "settings": [
+    { "key": "apiKey", "label": "API Key", "help": "From your account page", "link": "https://example.com/keys" }
+  ],
   "navigation": [
     { "builtin": "home" },
     { "title": "Charts", "page": "charts", "icon": "chart" },
@@ -59,11 +92,14 @@ A plugin is a folder in the app's `plugins` directory (Plugins in the sidebar > 
 }
 ```
 
+**`index.js`**
+
 ```js
 export async function search({ query, kind, offset }) {
-  const res = await fetch(`https://api.example.com/search?q=${encodeURIComponent(query)}&type=${kind}&offset=${offset}`, {
-    headers: { authorization: `Bearer ${host.setting("apiKey")}` },
-  });
+  const res = await fetch(
+    `https://api.example.com/search?q=${encodeURIComponent(query)}&type=${kind}&offset=${offset}`,
+    { headers: { authorization: `Bearer ${host.setting("apiKey")}` } },
+  );
   return { tracks: (await res.json()).items.map(toTrack), more: false };
 }
 
@@ -72,21 +108,24 @@ export function stream({ id, quality }) {
 }
 ```
 
-Export a function for each thing the plugin does. Each takes one object of parameters and returns a value or a promise. What it doesn't export, the app leaves out of its pages.
+Export only the functions your source supports — each takes one parameter object and returns a value or Promise. Any unexported capability is automatically omitted from the UI.
+
+<details>
+<summary><strong>Plugin Exports API Reference</strong> — accounts, catalog, playlists, podcasts, stations, lyrics, stream &amp; remote playback</summary>
 
 | Export | Parameters | Returns |
 | --- | --- | --- |
-| `signIn`, `signOut`, `account` | | `{id, name, imageUrl, page}`; `account` returns `null` when signed out. `page` is a `browse` page of the listener's own, which the account menu opens as My Page |
+| `signIn`, `signOut`, `account` | | `{id, name, imageUrl, page}`; `account` returns `null` when signed out. `page` opens as **My Page** in the account menu |
 | `setSetting` | `{key, value}` | |
 | `home` | | `Browse` |
 | `browse` | `{page}` | `Browse` |
-| `search` | `{query, kind, offset}`, where `kind` is `tracks`, `albums`, `artists`, `playlists` or `shows` | `{tracks or albums or ..., more}` |
+| `search` | `{query, kind, offset}` (`tracks`, `albums`, `artists`, `playlists`, `shows`) | `{tracks / albums / ..., more}` |
 | `suggest` | `{query}` | `[string]` |
 | `recent` | | `[Track]` |
 | `played` | `{id}` | |
 | `liked` | `{offset}` | `{tracks, more}` |
 | `isLiked` | `{ids}` | `{id: bool}` |
-| `like`, `likeEpisode` | `{id, on}` | `like` likes a song, and `likeEpisode` an episode: without it, episodes show no heart |
+| `like`, `likeEpisode` | `{id, on}` | `like` for songs; `likeEpisode` for episodes (hides heart if omitted) |
 | `album` | `{id}` | `{album, tracks}` |
 | `artist` | `{id}` | `{artist, tracks, albums}` |
 | `saveAlbum`, `followArtist`, `savePlaylist`, `subscribeShow` | `{id, on}` | |
@@ -106,7 +145,7 @@ Export a function for each thing the plugin does. Each takes one object of param
 | `likeComment` | `{trackId, commentId, on}` | |
 | `postComment` | `{trackId, text}` | `Comment` |
 | `lyrics` | `{id}` | `{lrc, translation}`, or `{lines}` with timed `words` |
-| `stream` | `{id, quality}` | `{url, type, headers, size, gain, peak}`, where `type` is `mp3`, `flac`, `ogg`, `wav`, `m4a` (ALAC, FLAC or AAC-LC, whole or in fragments as a DASH stream serves it) or `aac` (AAC-LC in ADTS) |
+| `stream` | `{id, quality}` | `{url, type, headers, size, gain, peak}` where `type` is `mp3`, `flac`, `ogg`, `wav`, `m4a` (ALAC/FLAC/AAC-LC, whole or fragmented DASH), or `aac` (ADTS) |
 | `remotePlay` | `{ids, start, position}` | |
 | `remotePause`, `remoteResume` | | |
 | `remoteSeek` | `{position}` | |
@@ -115,21 +154,24 @@ Export a function for each thing the plugin does. Each takes one object of param
 | `remoteDevices` | | `[{id, name, active}]` |
 | `remoteUse` | `{deviceId}` | |
 
-The shapes are in [`internal/music/music.go`](internal/music/music.go) by their JSON names. Times are in milliseconds. A `Browse` is `{title, subtitle, imageUrl, description, sections}`: with an `imageUrl`, such as a listener's avatar, it's headed round, as an artist's page is, and `description` goes under the title a line to each line. A section can hold `tracks`, `albums`, `artists`, `playlists`, `shows`, `stations`, `links` (`{title, subtitle, imageUrl, page}`), a `morePage`, and `empty`, what it says while it holds nothing. A source's first section of `tracks` leads its Home as a card of the day's songs, which opens a page of all of them, headed by the section's `pageTitle` if it has one, else its `title`, and its `subtitle` after the count of songs. A show's `publisherPage` is a `browse` page of who publishes it, which their name on the show's page opens.
+#### Data Shapes, Artwork Sizing &amp; Navigation
 
-An `imageUrl` can say where its size goes, with `{size}`, for an image server that makes pictures the size asked: `https://img.example.com/cover.jpg?param={size}y{size}` or `https://img.example.com/{size}/cover.jpg`. The app fills in how many pixels across it shows the picture at, 40 in a row and 600 in Now Playing, or 600 where nothing asks for a size. `%7Bsize%7D`, as JavaScript's `URL` writes it in a query, counts too. An app older than 0.1.20 fetches `{size}` as it is, so a plugin that gives it wants a `minAppVersion` of 0.1.20. Without it, give pictures at about 800 pixels if the service can, rather than as large as they were made: the app fetches and decodes the whole of each, a few megabytes for one thousands of pixels across, to show it in a row.
+- **JSON schemas:** Defined in [`internal/music/music.go`](internal/music/music.go). All durations and timestamps are in milliseconds.
+- **`Browse` pages:** `{title, subtitle, imageUrl, description, sections}`. Sections can hold `tracks`, `albums`, `artists`, `playlists`, `shows`, `stations`, `links` (`{title, subtitle, imageUrl, page}`), `morePage`, and `empty`. The first `tracks` section on Home leads as the daily picks card (`pageTitle` overrides its header). A show's `publisherPage` opens its publisher's `browse` page.
+- **Responsive `imageUrl`:** Use `{size}` (or `%7Bsize%7D`), e.g. `https://img.example.com/cover.jpg?param={size}y{size}`. Yoho Music substitutes the rendered pixel width (`40` in rows, `600` in Now Playing). Requires `minAppVersion: "0.1.20"`. Otherwise return ~800px covers.
+- **Playlists:** `mine: true` lists under **My Playlists**; `mine: true` + `fixed: true` marks source-managed playlists (read-only).
+- **`navigation`:** Ordered sidebar entries using `page` (custom `browse` page) or `builtin` (`home`, `liked`, `savedAlbums`, `stations`, `shows`). Up to four stations render as a single switcher card; more render as a grid.
+- **`icon` &amp; `minAppVersion`:** Square PNG/JPEG/WebP ≥ 120px in the plugin folder (falls back to GitHub owner avatar or initial). `minAppVersion` blocks installs on older app versions (≥ `0.1.8`).
+- **Playback modes &amp; error codes:** `"playback": "stream"` streams via `stream()`; `"playback": "remote"` delegates playback to `remote*` exports. Throw an `Error` with `.code` set to `signIn`, `setup`, `unavailable`, or `unsupported` to trigger native prompts.
 
-Of the `playlists`, those with `mine` are the listener's own, listed under My Playlists, and the rest are ones they saved. One that is `mine` and also `fixed`, such as the songs they liked, is kept by the source itself: the app doesn't offer to rename it, delete it, add songs to it, take them out or move them.
+</details>
 
-`navigation` is the plugin's sidebar, in its order. An entry opens a `browse` page of its own by `page`, or one of the app's by `builtin`: `home`, `liked`, `savedAlbums`, `stations` or `shows`, which can be given a `title`. Without `navigation`, the sidebar has an entry for each of the app's pages the plugin can do. Up to four stations show as a switch over one card, and more as a grid.
+<details>
+<summary><strong>Native Setting Controls &amp; Plugin Localization</strong> — password, boolean, select controls and <code>locales/*.json</code></summary>
 
-`icon` is a picture of the plugin in its folder, a square PNG, JPEG or WebP at least 120 pixels across, which the Plugins page shows on its card. Without one, a plugin installed from GitHub shows its owner's picture there, and one from this computer the first letter of its name.
+#### Setting Controls
 
-`minAppVersion` is the oldest version of Yoho Music the plugin works with. An older one won't install it, and says to update first. Versions before 0.1.8 don't read it.
-
-### Setting controls
-
-Settings can declare an optional `type` to use a native control. Existing settings with only `key`, `label`, `help` and `link` keep their text fields and save on Enter or when focus leaves the field.
+Settings support an optional `type` (`text`, `password`, `boolean`, `select`). `host.setting(key)` and `setSetting({key, value})` always use strings:
 
 ```json
 {
@@ -148,60 +190,55 @@ Settings can declare an optional `type` to use a native control. Existing settin
 }
 ```
 
-- Missing `type`, `text`, unknown types and invalid select options use the existing text editor.
-- `password` masks the input and its accessibility value. It requires **Save changes**; Enter or blur does not save partial credentials. Storage remains plaintext JSON.
-- `boolean` uses a switch and saves the strings `"true"` or `"false"`. An unset value appears off without writing a default. Other existing string values retain a text editor.
-- `select` displays option labels but saves only their string values. Blank values are allowed. Unlisted saved values stay visible and unchanged until a declared choice is selected. Empty labels, duplicate labels or duplicate values fall back to text.
-- Switch/select changes save automatically; pending writes disable the control. Failed saves offer retry or restoration of the previous value. UI saves for each source run in initiation order.
+- `text` (default / unknown types): saves on Enter or blur.
+- `password`: masks input and accessibility value; saves only via **Save changes** (stored in plaintext JSON).
+- `boolean`: native switch saving `"true"` or `"false"` automatically (unset renders off without writing).
+- `select`: displays labels, saves string values automatically; falls back to text on empty/duplicate labels or values.
 
-`host.setting(key)` and `setSetting({key, value})` still use strings; opening settings does not migrate or write values. Older hosts ignore `type` and `options` and render all fields as text, so plugin help must still explain text entry.
+#### Localization
 
-### Translating a plugin
-
-Put the translations in `locales/<language>.json` next to `plugin.json`: `locales/zh-CN.json` for Simplified Chinese, the language the app speaks besides English. Each one maps the English text to the translation:
+Place `locales/<language>.json` (e.g. `locales/zh-CN.json`) next to `plugin.json`:
 
 ```json
-{ "Example": "示例", "API Key": "API 密钥", "From your account page": "在你的账号页面获取", "Charts": "排行榜" }
+{
+  "Example": "示例",
+  "API Key": "API 密钥",
+  "From your account page": "在你的账号页面获取",
+  "Charts": "排行榜"
+}
 ```
 
-The app translates the plugin's `name`, its settings' `label` and `help`, select option labels and its `navigation` titles with them. Option values are never translated. For what the plugin says itself, such as a page's titles or an error's message, `host.t(text)` answers the translation, or `text` when there's none, and `host.language()` the listener's language, `en` or `zh-CN`. Both follow the listener as they change it, and the page they're on loads again.
+Yoho Music automatically translates `name`, setting `label`/`help`, select option labels (never values), and `navigation` titles. Inside JS/TS, call `host.t(text)` and `host.language()` (`en` or `zh-CN`).
 
-With `"playback": "stream"`, the app plays what `stream` answers. With `"playback": "remote"`, the plugin makes the sound itself, or has another program do so, and the app calls the `remote` functions and polls `remoteState`.
+</details>
 
-Throw an error with a `code` to say what's wrong: `signIn` prompts the listener to sign in, `setup` sends them to the plugin's settings, `unavailable` means this can't be played, and `unsupported` means the plugin doesn't do this. Any other error shows its message.
+<details>
+<summary><strong>Host API, Permissions &amp; Publishing</strong> — <code>host.*</code> helpers, <code>network</code>, <code>requestHeaders</code>, <code>process</code></summary>
 
-### Publishing a plugin
+#### Host API
 
-Put it in a public GitHub repository, with `plugin.json` at the top. The app takes the latest release: a `.zip` asset named for the platform, such as `plugin-darwin-arm64.zip`, or one named for none, or else the source. Without a release it takes the latest commit of the default branch. A new tag or commit is a new version, which shows as an update in the settings. An update asking for more permissions asks the listener again.
+Plugins have standard JavaScript globals, timers, `fetch`, `URL`, `console`, and `host`:
 
-Add the topic `yoho-music-plugin` to the repository to have it listed in the app's Plugins page and on the website's plugins page.
-
-Link to `yoho-music://install-plugin?repo=owner/repo` for an install button: it opens the app, which downloads the plugin and asks the listener before installing it. The development app (`mygo dev`) answers `yoho-music-dev://` instead.
-
-### What a plugin can reach
-
-A plugin has the JavaScript standard library, timers, `fetch` and its relatives, `URL`, `console` and `host`:
-
-| | |
+| API | Description |
 | --- | --- |
-| `host.platform`, `host.arch` | such as `darwin`, `arm64` |
-| `host.dir`, `host.dataDir` | the plugin's folder, and one for its data |
-| `host.storage.get(key)`, `.set(key, value)`, `.remove(key)` | JSON values that outlive the app |
-| `host.setting(key)` | what the listener filled in |
-| `host.t(text)`, `host.language()` | the text in the listener's language, from the plugin's `locales`, and that language: `en` or `zh-CN` |
-| `host.removeDataDir(name)` | removes a folder inside `host.dataDir` |
-| `host.crypto.md5(text)` | its hash, in hex |
-| `host.crypto.aesEcbEncrypt(key, text)` | AES-ECB with PKCS#7 padding, in hex, for services whose requests are made that way |
-| `host.openURL(url)` | opens a web page in the listener's browser |
-| `host.signInPrompt({qr, text})` | what the sign-in window shows while `signIn` goes on: a QR code to scan, and what to do |
-| `host.waitForRedirect({port, path, timeout, page})` | the end of a browser sign-in: listens on `127.0.0.1` and answers the query it's redirected back with. Needs the network permission |
-| `host.webSignIn({url, cookiesOf, until, userAgent})` | a sign-in on the service's own page, for one that has no other way in: the app shows `url` in a window of its own, apart from every other page and forgotten after, and once the cookies named in `until` are all there, closes it and answers `{cookie}`, the Cookie header a request to `cookiesOf` would send. `cookiesOf` has to be a host the network permission reaches. `userAgent` is what the page is told it's shown in |
-| `host.spawn(command, args)` | starts a program, by a path from the plugin's folder or absolute, or a name on `PATH`. Needs the process permission to name it. Returns `{pid, write(text), closeStdin(), readLine(), wait(), kill(), errorOutput()}` |
+| `host.platform`, `host.arch` | Runtime target, e.g. `darwin`, `arm64` |
+| `host.dir`, `host.dataDir` | Plugin folder and persistent data directory |
+| `host.storage.get(k)`, `.set(k, v)`, `.remove(k)` | Persistent JSON key-value store |
+| `host.setting(key)` | Current listener setting string |
+| `host.t(text)`, `host.language()` | Localized string from `locales/` and current locale (`en` / `zh-CN`) |
+| `host.removeDataDir(name)` | Removes a subdirectory inside `host.dataDir` |
+| `host.crypto.md5(text)` | Hex-encoded MD5 hash |
+| `host.crypto.aesEcbEncrypt(key, text)` | Hex-encoded AES-ECB with PKCS#7 padding |
+| `host.openURL(url)` | Opens a URL in the default browser |
+| `host.signInPrompt({qr, text})` | Displays a QR code and instructions during `signIn` |
+| `host.waitForRedirect({port, path, timeout, page})` | Listens on `127.0.0.1` for OAuth/browser sign-in callback (requires `network`) |
+| `host.webSignIn({url, cookiesOf, until, userAgent})` | Isolated ephemeral sign-in window returning `{cookie}` once `until` cookies appear (`cookiesOf` must match `network`) |
+| `host.spawn(command, args)` | Runs a declared helper binary (`process` permission); returns `{pid, write, closeStdin, readLine, wait, kill, errorOutput}` |
 
-Everything else takes a permission in `plugin.json`:
+#### Permissions (`plugin.json`)
 
-- `"network": ["api.example.com", "*.example.com"]` lists the hosts `fetch` can reach, or `["*"]` for any. Without it, `fetch` reaches nothing.
-- `"requestHeaders"` are headers the app sends with what it fetches itself for the plugin, its pictures (`image`) and its songs' audio (`audio`), for a service that keeps those behind its session as well as its API:
+- **`network`:** Allowlisted hosts for `fetch`, e.g. `["api.example.com", "*.example.com"]` or `["*"]`. Omitted = no network access.
+- **`requestHeaders`:** Injects dynamic session headers into native artwork (`image`) and audio (`audio`) requests using `{setting:key}` and `{storage:key}` templates (never forwarded across cross-host redirects):
 
   ```json
   "requestHeaders": [
@@ -210,14 +247,73 @@ Everything else takes a permission in `plugin.json`:
   ]
   ```
 
-  `hosts` are hosts or `*.domain`, which the network permission has to reach, or `{setting:key}`, the host of the server a setting names, such as `https://nas.local:5666`, while the network permission reaches it. `*` isn't one. Without `kinds`, they go with both. In `headers`, `{setting:key}` is what the listener filled in and `{storage:key}` what the plugin keeps with `host.storage`, as each is when the request goes out: a token the plugin stores anew goes with the next one, and none is kept in a URL. A header whose value isn't there yet, as before signing in, is left out. The headers a `stream` answers come first. Neither goes on to another host a request is redirected to.
-- `"process": ["bin/helper-*", "ffmpeg"]` lists the programs `host.spawn` can start, for what JavaScript can't do: a path from the plugin's folder or absolute, or a name looked up on `PATH`. A path only matches a path and a name only a name, and `*` matches within one folder, as in a glob. `["*"]`, or `true`, asks for any program, which the listener is warned about. The listener has to allow it on the Plugins page first, as a program can do anything they can. Programs end when the plugin does, and once allowed, `fetch` can reach this machine too, to talk to them. Ship one binary per platform and pick it with `host.platform` and `host.arch`.
+- **`process`:** Allowlisted executable paths or `PATH` commands for `host.spawn`, e.g. `["bin/helper-*", "ffmpeg"]`. Listeners must explicitly approve process access in the Plugins page; child processes terminate with the plugin.
+
+#### Publishing on GitHub
+
+Host your plugin in a public GitHub repository with `plugin.json` at the root and add the `yoho-music-plugin` topic. Yoho Music installs from the latest release (preferring platform archives like `plugin-darwin-arm64.zip`, then generic `.zip`, then source) or the default branch HEAD. Permission expansions prompt the listener before updating.
+
+</details>
+
+---
+
+<a id="architecture--development"></a>
+<p align="center">
+  <img src="./assets/readme/section-development.svg" width="100%" alt="03 Architecture and Development — Go 1.27 toolchain, directory layout, on-device sherpa-onnx libraries, and testing.">
+</p>
+
+<p align="center">
+  <img src="./assets/readme/architecture.svg" width="100%" alt="Yoho Music three-stage architecture diagram: internal/local and internal/plugin feed internal/music, internal/player, internal/lyrics, and internal/speech, driving the native MyGo UI in internal/app.">
+</p>
+
+### Repository Layout
+
+```text
+yoho-music/
+├── main.go                    # Application entry point
+├── mygo.config.ts             # App metadata, URL schemes, update key & macOS/Linux config
+├── internal/
+│   ├── app/                   # Native MyGo UI (library, Now Playing, retro players, notch, tray)
+│   ├── local/                 # Local audio scanner, tag/cover reader, format detection
+│   ├── music/                 # Shared domain types & HTTP artwork/audio helpers
+│   ├── player/                # Decoders (MP3/FLAC/Ogg/WAV/M4A/AAC), cache, fades & remote control
+│   ├── plugin/                # MoeJS JS/TS plugin host, permission guard, GitHub installer
+│   ├── lyrics/                # LRC & word-timed lyric parser
+│   ├── speech/                # On-device podcast captioning (sherpa-onnx, Qwen3-ASR, Silero VAD)
+│   └── i18n/                  # English & Simplified Chinese localization strings
+├── examples/demo-plugin/      # Full-featured reference plugin with sample audio & locales
+├── icon/                      # macOS layered AppIcon (.icon) and tray icon generators
+├── resources/                 # Packaged app icons (icon.png, icon-dev.png)
+├── scripts/sherpa/            # Native sherpa-onnx library packaging & signing tool
+├── website/                   # Project website (SolidJS + Vite + Cloudflare Workers)
+└── assets/readme/             # README visual assets & native UI captures
+```
+
+<a id="podcast-captions"></a>
+### On-Device Podcast Captions (`sherpa-onnx`)
+
+Podcast episodes are transcribed locally during playback using [`sherpa-onnx`](https://github.com/k2-fsa/sherpa-onnx) (`2.0.1`), **Silero VAD**, and **Qwen3-ASR**. The native runtime libraries are downloaded on demand from Yoho Music's `sherpa-onnx-<version>` prerelease (`internal/speech/natives.go`) and verified by SHA-256 checksum.
+
+To repackage and codesign the native libraries for a new `sherpa-onnx` version:
+
+```bash
+go run ./scripts/sherpa -sign "Developer ID Application: …"
+gh release create sherpa-onnx-2.0.1 --repo Yohoia/yoho-music --prerelease --latest=false build/sherpa/*
+```
+
+### Website &amp; Releases
+
+- **Website (`website/`):** `bun run dev`, `bun run build`, `bun run deploy` (requires Bun and Cloudflare Wrangler login).
+- **Releases:** Managed by [`.github/workflows/release.yml`](.github/workflows/release.yml) — see [`RELEASING.md`](RELEASING.md) for version bumps, tagging, signing secrets, and draft release publishing.
+
+---
 
 ## Credits
 
-- [MyGo](https://github.com/egoist/mygo): the native Go UI and app framework
-- [folia-major](https://github.com/chthollyphile/folia-major): the lyric stage animations
+- **[MyGo](https://github.com/egoist/mygo)** — native Go UI and desktop application framework
+- **[folia-major](https://github.com/chthollyphile/folia-major)** — lyric stage animations
 
+<a id="license"></a>
 ## License
 
-AGPL-3.0. See [LICENSE](LICENSE) for the full text.
+Released under the **AGPL-3.0** license. See [LICENSE](LICENSE) for the full text.
