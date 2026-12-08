@@ -227,7 +227,7 @@ func (a *app) stationCard(st *music.Station) {
 	lib := a.library
 	stCopy := *st
 	play := func() { a.playStation(lib, &stCopy) }
-	a.coverCardWith(st.Name, st.ImageURL, iconRadio, st.Description, play, play).Key(st.ID)
+	a.coverCard(st.Name, st.ImageURL, st.Description, play, play).Key(st.ID)
 }
 
 var (

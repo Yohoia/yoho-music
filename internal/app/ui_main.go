@@ -19,12 +19,20 @@ import (
 const (
 	// mainTitleBarHeight is the height of the hidden title bar drag strip on the main window.
 	mainTitleBarHeight = 36
-	// categoryHeaderHeight is the height of the progressive frosted header on category pages.
+	// categoryHeaderHeight is the height of the frosted navigation on Home.
 	categoryHeaderHeight = 96
-	// detailHeaderHeight is the height of the progressive frosted header on detail pages.
-	detailHeaderHeight = 64
-	// detailBackSize is the diameter of the circular detail back button.
-	detailBackSize = 32
+	// detailHeaderHeight reserves room for the window controls on detail pages.
+	detailHeaderHeight = 52
+	// detailHeaderBarHeight is the height of the detail window's drag strip.
+	detailHeaderBarHeight = 48
+	// detailCloseInset is the equal top and right inset of the top-right detail close button,
+	// placing its center on the 45-degree diagonal of the top-right window corner.
+	detailCloseInset = 12
+	// collectionTopPad is the top padding of collection detail pages (album, playlist, liked, show)
+	// so the hero cover sits tightly near the top while clearing traffic lights and the top-right close button.
+	collectionTopPad = 32
+	// detailCloseSize is the diameter of the circular detail close button.
+	detailCloseSize = 30
 	// playerBarHeight is the height of the player bar along the foot of the pages.
 	playerBarHeight = 84
 	// pageGap is the room between the floating header and page content.
@@ -219,19 +227,15 @@ func (a *app) view() {
 		a.wasBehind = !on
 	})
 
-	// Mirror scroll edges from pageScroll so both UI and tests read them.
-	ui.Watch(func() [2]bool {
-		y := a.pageScroll.Y()
-		maxY := a.pageScroll.MaxY()
+	ui.Watch(func() bool {
 		extra := float32(32)
 		switch a.route.Get().page {
 		case pageHome, pagePlaylists, pageShows, pageStations, pagePlugins:
 			extra = 48
 		}
-		return [2]bool{y > 0.5, maxY-y > extra+0.5}
-	}, func(edges, _ [2]bool) {
-		a.underTop.Set(edges[0])
-		a.underBottom.Set(edges[1])
+		return a.pageScroll.MaxY()-a.pageScroll.Y() > extra+0.5
+	}, func(under, _ bool) {
+		a.underBottom.Set(under)
 	})
 
 	// Show toasts when they change.
@@ -372,6 +376,17 @@ func (a *app) shortcuts() {
 	ui.Show(func() bool { return a.peek.Get().open }, func() {
 		ui.Shortcut(0, ui.KeyEscape, a.closePeek)
 	})
+	ui.Show(func() bool {
+		return a.route.Get().page != pageHome && !a.hasOverlayOpen()
+	}, func() {
+		ui.Shortcut(0, ui.KeyEscape, a.detailBack)
+	})
+	ui.Show(func() bool {
+		return a.route.Get().page == pagePlaylists && !a.hasOverlayOpen()
+	}, func() {
+		ui.Shortcut(0, ui.KeyLeft, func() { a.stepPlaylistsCarousel(-1) })
+		ui.Shortcut(0, ui.KeyRight, func() { a.stepPlaylistsCarousel(1) })
+	})
 	ui.Show(a.nowPlaying, func() {
 		ui.Shortcut(0, ui.KeyEscape, func() { a.nowPlaying.Set(false) })
 		// ⌘ and a number choose Now Playing's tab of that place.
@@ -403,7 +418,6 @@ func (a *app) open(r route) {
 		return
 	}
 	a.history, a.forward = append(a.history, cur), nil
-	bump(a.historyRev)
 	a.show(r)
 }
 
@@ -440,6 +454,9 @@ func (a *app) load(r route) {
 	case pageHome:
 		a.freshenHome()
 	case pagePlaylists:
+		if a.playlistsTab.Peek() == 0 && len(lib.mine) == 0 && len(lib.saved) > 0 {
+			a.playlistsTab.Set(1)
+		}
 		if !lib.mineAt.IsZero() && time.Since(lib.mineAt) > listsFresh {
 			a.loadMine(lib)
 		}
@@ -497,7 +514,6 @@ func (a *app) back() {
 	a.forward = append(a.forward, a.route.Peek())
 	r := a.history[len(a.history)-1]
 	a.history = a.history[:len(a.history)-1]
-	bump(a.historyRev)
 	a.show(r)
 }
 
@@ -506,6 +522,48 @@ func (a *app) detailBack() {
 	if len(a.history) > 0 {
 		a.back()
 		return
+	}
+	a.open(route{page: pageHome, src: a.library.id})
+}
+
+// hasOverlayOpen reports reactively whether any modal, popover, drawer, or Now Playing overlay is open.
+func (a *app) hasOverlayOpen() bool {
+	open := func(sig *ui.Signal[bool]) bool { return sig != nil && sig.Get() }
+	return open(a.nowPlaying) ||
+		a.peek.Get().open ||
+		open(a.searchOpen) ||
+		open(a.accountOpen) ||
+		open(a.volumeOpen) ||
+		open(a.signIn.open) ||
+		open(a.pluginDetail.open) ||
+		open(a.installer.open) ||
+		open(a.naming.open) ||
+		open(a.deleting.open)
+}
+
+// detailClose dismisses the current detail page (or nested detail stack) back
+// to the most recent category page in history, or Home if opened directly.
+func (a *app) detailClose() {
+	if len(a.history) == 0 {
+		a.open(route{page: pageHome, src: a.library.id})
+		return
+	}
+	for i := len(a.history) - 1; i >= 0; i-- {
+		r := a.history[i]
+		lib := a.libOf(r.src)
+		if lib == nil {
+			lib = a.library
+		}
+		if a.isCategoryRoute(r, lib) {
+			if i == len(a.history)-1 {
+				a.back()
+				return
+			}
+			a.forward = append(a.forward, a.route.Peek())
+			a.history = a.history[:i]
+			a.show(r)
+			return
+		}
 	}
 	a.open(route{page: pageHome, src: a.library.id})
 }
@@ -519,7 +577,6 @@ func (a *app) goForward() {
 	a.history = append(a.history, a.route.Peek())
 	r := a.forward[len(a.forward)-1]
 	a.forward = a.forward[:len(a.forward)-1]
-	bump(a.historyRev)
 	a.nowPlaying.Set(false)
 	a.show(r)
 }
@@ -552,24 +609,27 @@ func (a *app) isCategoryRoute(r route, lib *library) bool {
 	return false
 }
 
-// hasSubNav reports reactively whether the current page shows the category navigation top bar.
-func (a *app) hasSubNav() bool {
-	r := a.route.Get()
-	a.libsRev.Get()
-	a.settingsRev.Get()
-	lib := a.libSig.Get()
-	return a.isCategoryRoute(r, lib)
-}
-
-// hasSubNavPeek reports without tracking signals whether the current page shows the category top bar.
-func (a *app) hasSubNavPeek() bool {
-	return a.isCategoryRoute(a.route.Peek(), a.library)
+// stepPlaylistsCarousel advances or rewinds the active Playlists tab's carousel.
+func (a *app) stepPlaylistsCarousel(delta int) {
+	lib := a.library
+	if lib == nil {
+		return
+	}
+	if a.playlistsTab.Peek() == 1 {
+		if len(lib.saved) >= 3 {
+			a.savedCarouselAt.Set(a.savedCarouselAt.Peek() + delta)
+		}
+		return
+	}
+	if len(lib.mine) >= 3 {
+		a.mineCarouselAt.Set(a.mineCarouselAt.Peek() + delta)
+	}
 }
 
 // insets returns the room the floating header and player bar take at a page's
 // top and bottom: pages pad their content by it and scroll under the bars.
 func (a *app) insets() (top, bottom float32) {
-	if a.hasSubNavPeek() {
+	if a.route.Peek().page == pageHome {
 		return 88, playerBarHeight
 	}
 	return detailHeaderHeight, playerBarHeight
@@ -596,65 +656,36 @@ func edgeShown(under func() bool) *ui.Animated {
 	}, ui.Animation{Duration: 180 * time.Millisecond})
 }
 
-// headerBackdrop paints the progressive frosted glass blur and, on paper pages,
-// a fading paper tint behind the floating top navigation or detail back button.
-// Collection pages carry a full-bleed cover backdrop straight to y=0, so they
-// omit the paper fade and only bring in a light pure blur while scrolled.
-func (a *app) headerBackdrop(height func() float32, isCol *ui.Memo[bool]) {
-	colBlurOp := edgeShown(func() bool {
-		return isCol.Get() && a.underTop.Get()
-	})
-	showColBlur := ui.NewMemo(func() bool {
-		return isCol.Get() && colBlurOp.Get() > 0.01
-	})
+// headerBackdrop fades Home's navigation into the scrolling content.
+func headerBackdrop() {
 	ui.Box().Key("header-backdrop").Style(
 		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
-		s.Height(height),
+		s.Height(categoryHeaderHeight),
 	).PassThrough(true).Children(func() {
-		ui.Show(func() bool { return !isCol.Get() }, func() {
-			ui.Box().Style(
-				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
-			).PassThrough(true).Material(glass.Blur{
-				Radius: 20,
-				Mask:   headerBlurMask,
-			})
-			ui.Box().Style(
-				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
-				ui.GradientFill(headerFadeGradient),
-			).PassThrough(true)
+		ui.Box().Style(
+			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+		).PassThrough(true).Material(glass.Blur{
+			Radius: 20,
+			Mask:   headerBlurMask,
 		})
-		ui.Show(showColBlur, func() {
-			ui.Box().Style(
-				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
-				ui.LiveOpacity(colBlurOp),
-			).PassThrough(true).Material(glass.Blur{
-				Radius: 14,
-				Mask:   headerBlurMask,
-			})
-		})
+		ui.Box().Style(
+			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+			ui.GradientFill(headerFadeGradient),
+		).PassThrough(true)
 	})
 }
 
-// floatingHeader floats over the scrolling content with a progressive frosted backdrop:
-// category pages show the 96pt bar with wordmark, icon tabs, tools, and avatar;
-// detail pages show the compact 64pt bar with a 32pt circular bordered Back button.
 func (a *app) floatingHeader() {
-	hasNav := ui.NewMemo(a.hasSubNav)
-	isCol := ui.NewMemo(func() bool { return isCollectionRoute(a.route.Get().page) })
 	ui.Box().Key("floating-header").Style(
 		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
 	).PassThrough(true).Children(func() {
-		a.headerBackdrop(func() float32 {
-			if hasNav.Get() {
-				return categoryHeaderHeight
+		ui.DynamicOn(func() bool { return a.route.Get().page == pageHome }, func(home bool) {
+			if home {
+				headerBackdrop()
+				a.categoryHeader()
+				return
 			}
-			return detailHeaderHeight
-		}, isCol)
-		ui.Show(hasNav, func() {
-			a.categoryHeader()
-		})
-		ui.Show(func() bool { return !hasNav.Get() }, func() {
-			a.detailHeader(isCol)
+			a.detailWindowControls()
 		})
 	})
 }
@@ -718,6 +749,7 @@ func (a *app) subNavBar() {
 						if lib == nil {
 							return
 						}
+						lib.homeRev.Get()
 						for _, item := range a.navItemsOf(lib) {
 							a.subNavIconButton(item)
 						}
@@ -818,73 +850,59 @@ func isCollectionRoute(p pageKind) bool {
 	return false
 }
 
-func (a *app) detailHeader(isCol *ui.Memo[bool]) {
-	c := ui.Current()
-	sz := c.Size()
-	tb := c.TitleBar()
+func (a *app) detailCloseButton(isCollection func() bool) {
 	p := a.pal
-	ui.Column().Style(
-		s.AlignSelf(s.Center),
+	b := ui.ButtonBase().Key("detail-close").Style(
+		s.Width(detailCloseSize), s.Height(detailCloseSize), s.Radius(detailCloseSize/2),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.BorderWidth(1),
 		s.Dynamic(func() s.Attr {
-			if isCol.Get() {
-				return s.Of(s.Width(s.Percent(collectionWidthPercent)), s.MaxWidth(collectionMaxWidth))
+			if isCollection() {
+				return s.Of(
+					s.Background(collectionBackBg),
+					s.BorderColor(collectionBackBorder),
+					s.Hover(s.Background(collectionBackHover)),
+				)
 			}
-			return s.Width(s.Percent(paperWidthPercent))
+			return s.Of(
+				s.Background(p.sidebar),
+				s.BorderColor(p.barLine),
+				s.Hover(s.Background(p.hover)),
+			)
 		}),
-	).Children(func() {
-		ui.Row().Key("detail-header").Style(
-			s.Width(s.Fill),
-			s.Height(60),
-			s.Align(s.Center),
-			s.Dynamic(func() s.Attr {
-				if runtime.GOOS != "darwin" {
-					return s.Attr{}
-				}
-				leftInset := tb.Get().Left
-				margin := paperMarginX(sz.Get().Width)
-				if isCol.Get() {
-					margin = collectionMarginX(sz.Get().Width)
-				}
-				clearance := max(float32(84), leftInset+12)
-				// In narrow windows the centered column can reach under macOS traffic lights.
-				if margin < clearance && (leftInset > 0 || sz.Get().Width > 0) {
-					if tb.Get().Left > 0 || (tb.Get().Height == 0 && margin < 84) {
-						return s.PaddingTop(24)
-					}
-				}
-				return s.Attr{}
-			}),
-		).DragWindow().Children(func() {
-			back := ui.ButtonBase().Key("back").Style(
-				s.Width(detailBackSize), s.Height(detailBackSize), s.Radius(detailBackSize/2),
-				s.Align(s.Center), s.Justify(s.Center),
-				s.BorderWidth(1),
-				s.Dynamic(func() s.Attr {
-					if isCol.Get() {
-						return s.Of(
-							s.Background(collectionBackBg),
-							s.BorderColor(collectionBackBorder),
-							s.Hover(s.Background(collectionBackHover)),
-						)
-					}
-					return s.Of(
-						s.Background(p.sidebar),
-						s.BorderColor(p.barLine),
-						s.Hover(s.Background(p.hover)),
-					)
-				}),
-				iconButtonFeedback(headerBtnTransition, 0.94),
-			).FocusRing(false).Label(T("Back")).Tooltip(T("Back"))
-			back.Children(func() {
-				buttonGlyph(back, iconBack, 14, s.TextColor(func() s.Color {
-					if isCol.Get() {
-						return collectionBackInk
-					}
-					return p.muted
-				}))
-			})
-			back.OnClick(a.detailBack)
-		})
+		iconButtonFeedback(headerBtnTransition, 0.94),
+	).FocusRing(false).Label(T("Close")).Tooltip(T("Close"))
+	b.Children(func() {
+		buttonGlyph(b, iconX, 14, s.TextColor(func() s.Color {
+			if isCollection() {
+				return collectionBackInk
+			}
+			return p.muted
+		}))
+	})
+	b.OnClick(a.detailClose)
+}
+
+func (a *app) detailWindowControls() {
+	tb := ui.Current().TitleBar()
+	ui.Row().Key("detail-window-controls").Style(
+		s.Width(s.Fill), s.Align(s.Start),
+		s.Height(func() float32 {
+			if runtime.GOOS != "darwin" {
+				return max(float32(detailHeaderBarHeight), tb.Get().Height)
+			}
+			return detailHeaderBarHeight
+		}),
+		s.Dynamic(func() s.Attr {
+			rightPad := float32(detailCloseInset)
+			if runtime.GOOS != "darwin" && tb.Get().Right > 0 {
+				rightPad = max(rightPad, tb.Get().Right+12)
+			}
+			return s.Padding(detailCloseInset, rightPad, 0, detailCloseInset)
+		}),
+	).DragWindow().Children(func() {
+		ui.Box().Style(s.Grow(1))
+		a.detailCloseButton(func() bool { return isCollectionRoute(a.route.Get().page) })
 	})
 }
 
@@ -928,16 +946,16 @@ func (a *app) content() {
 	})
 }
 
-// playlistsPage displays the listener's created and saved playlists in the centered paper column,
-// preserving playlist creation, rename/delete, and remove-from-saved actions without a sidebar.
+// playlistsPage displays the listener's created and saved playlists as a full-stage
+// forward-perspective gallery, with a centered capsule tab bar ("Mine" / "Saved")
+// positioned cleanly below the traffic-lights / close-button baseline.
 func (a *app) playlistsPage() {
 	p := a.pal
 	lib := a.library
-	top, bottom := a.insets()
 	type playlistsKey struct {
 		lib          *library
 		mineRev      int
-		canCreate    bool
+		tab          int
 		hasMineMenu  bool
 		hasSavedMenu bool
 	}
@@ -946,82 +964,106 @@ func (a *app) playlistsPage() {
 		return playlistsKey{
 			lib:          lib,
 			mineRev:      lib.mineRev.Get(),
-			canCreate:    lib.can("createPlaylist"),
+			tab:          a.playlistsTab.Get(),
 			hasMineMenu:  lib.can("renamePlaylist") || lib.can("deletePlaylist"),
 			hasSavedMenu: lib.can("savePlaylist"),
 		}
 	})
-	ui.ScrollView().Key(a.route.Peek()).TrackScroll(a.pageScroll).Style(
-		s.Grow(1),
-		s.Padding(top+pageGap, 0, bottom+48, 0),
-	).ScrollbarInsets(s.Pad(top, 0, bottom, 0)).Children(func() {
-		paperWrap(func() {
-			ui.DynamicOn(pk.Get, func(k playlistsKey) {
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Margin(0, 0, 18, 0)).Children(func() {
-					ui.Text(a.builtinTitle("playlists")).Style(s.FontSize(28), s.FontWeight(700), s.LetterSpacing(-0.5), s.Grow(1))
-					if k.canCreate {
-						pillButton(iconPlus, T("New Playlist"), p.subtle, p.text).Key("new-playlist").OnClick(func() {
-							a.newPlaylist(nil)
-						})
-					}
+	canCreate := ui.NewMemo(func() bool {
+		a.libsRev.Get()
+		l := a.libSig.Get()
+		return l != nil && l.can("createPlaylist")
+	})
+
+	ui.Column().Key("playlists-stage").Style(
+		s.Width(s.Fill), s.Height(s.Fill),
+		s.Padding(detailHeaderHeight, 0, playerBarHeight, 0),
+		s.Align(s.Center),
+		s.Overflow(s.Clip),
+	).Children(func() {
+		// Capsule tab bar ("Mine" | "Saved") sitting cleanly below the top-left
+		// traffic lights and top-right Close button baseline (y = 42pt -> y = 52pt).
+		ui.Row().Key("playlists-tabs").Style(
+			s.Align(s.Center), s.Justify(s.Center), s.Gap(8), s.NoShrink(true),
+		).Children(func() {
+			ui.Show(canCreate, func() {
+				// Mirror spacer on the left so the capsule stays dead-center in the window.
+				ui.Box().Style(s.Width(32), s.Height(32))
+			})
+			segmented(a.playlistsTab, nil, T("Mine"), TC("Saved", "playlists"))
+			ui.Show(canCreate, func() {
+				addBtn := ui.ButtonBase().Key("new-playlist").Style(
+					s.Width(32), s.Height(32), s.Radius(16),
+					s.Align(s.Center), s.Justify(s.Center),
+					s.Background(p.sidebar),
+					s.Hover(s.Background(p.hover)),
+					iconButtonFeedback(headerBtnTransition, 0.94),
+				).FocusRing(false).Label(T("New Playlist")).Tooltip(T("New Playlist"))
+				addBtn.Children(func() {
+					buttonGlyph(addBtn, iconPlus, 14, s.TextColor(p.muted))
 				})
-				if len(lib.mine) == 0 && len(lib.saved) == 0 {
+				addBtn.OnClick(func() { a.newPlaylist(nil) })
+			})
+		})
+
+		ui.Box().Style(
+			s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
+			s.Align(s.Center), s.Justify(s.Center),
+		).Children(func() {
+			ui.DynamicOn(pk.Get, func(k playlistsKey) {
+				var (
+					sectionKey string
+					list       []music.Playlist
+					activeIdx  *ui.Signal[int]
+					makeExtra  func(music.Playlist) func(*ui.Menu)
+				)
+				if k.tab == 1 {
+					sectionKey = "saved"
+					list = lib.saved
+					activeIdx = a.savedCarouselAt
+					makeExtra = func(pl music.Playlist) func(*ui.Menu) {
+						if k.hasSavedMenu {
+							plCopy := pl
+							return func(m *ui.Menu) {
+								m.Item(T("Remove from Saved")).OnClick(func() {
+									a.toggleSaved(plCopy)
+								})
+							}
+						}
+						return nil
+					}
+				} else {
+					sectionKey = "mine"
+					list = lib.mine
+					activeIdx = a.mineCarouselAt
+					makeExtra = func(pl music.Playlist) func(*ui.Menu) {
+						if !pl.Fixed && k.hasMineMenu {
+							plCopy := pl
+							return func(m *ui.Menu) { a.playlistMenu(m, &plCopy) }
+						}
+						return nil
+					}
+				}
+
+				if len(list) == 0 {
 					a.empty(T("Nothing here yet"))
 					return
 				}
-				if len(lib.mine) > 0 {
-					ui.Text(T("My Playlists")).Style(s.FontSize(16), s.FontWeight(600), s.TextColor(p.text), s.Margin(0, 0, 14, 0))
-					ui.Box().Style(
-						s.Columns(s.Repeat(libraryGridCols, s.Fr(1))),
-						s.GapX(cardColGap), s.GapY(cardRowGap),
-					).Children(func() {
-						for i := range lib.mine {
-							pl := lib.mine[i]
-							plCopy := pl
-							var extra func(*ui.Menu)
-							if !pl.Fixed && k.hasMineMenu {
-								extra = func(m *ui.Menu) { a.playlistMenu(m, &plCopy) }
-							}
-							a.coverCardFull(pl.Name, pl.ImageURL, playlistLine(&pl), func() {
-								a.loadPlaylist(lib, plCopy.ID, true)
-							}, func() {
-								a.shufflePlaylist(lib, plCopy.ID)
-							}, func() {
-								a.open(route{page: pagePlaylist, id: plCopy.ID})
-							}, extra).Key(pl.ID)
-						}
-					})
+
+				items := make([]playlistCarouselItem, len(list))
+				for i := range list {
+					pl := list[i]
+					items[i] = playlistCarouselItem{
+						pl:           pl,
+						coverActions: a.playlistActions(lib, pl.ID, makeExtra(pl)),
+					}
 				}
-				if len(lib.mine) > 0 && len(lib.saved) > 0 {
-					dashedDivider(p.line).Style(s.Margin(24, 0, 20, 0))
+
+				if len(items) >= 3 {
+					a.playlistCarousel(sectionKey, items, activeIdx)
+					return
 				}
-				if len(lib.saved) > 0 {
-					ui.Text(T("Saved Playlists")).Style(s.FontSize(16), s.FontWeight(600), s.TextColor(p.text), s.Margin(0, 0, 14, 0))
-					ui.Box().Style(
-						s.Columns(s.Repeat(libraryGridCols, s.Fr(1))),
-						s.GapX(cardColGap), s.GapY(cardRowGap),
-					).Children(func() {
-						for i := range lib.saved {
-							pl := lib.saved[i]
-							plCopy := pl
-							var extra func(*ui.Menu)
-							if k.hasSavedMenu {
-								extra = func(m *ui.Menu) {
-									m.Item(T("Remove from Saved")).OnClick(func() {
-										a.toggleSaved(plCopy)
-									})
-								}
-							}
-							a.coverCardFull(pl.Name, pl.ImageURL, playlistLine(&pl), func() {
-								a.loadPlaylist(lib, plCopy.ID, true)
-							}, func() {
-								a.shufflePlaylist(lib, plCopy.ID)
-							}, func() {
-								a.open(route{page: pagePlaylist, id: plCopy.ID})
-							}, extra).Key(pl.ID)
-						}
-					})
-				}
+				a.playlistCompactGallery(sectionKey, items)
 			})
 		})
 	})
@@ -1145,14 +1187,7 @@ func (a *app) loadPlaylist(lib *library, id string, thenPlay bool) {
 				bump(lib.plRev)
 				return
 			}
-			lib.playlists[id], lib.plAt[id] = pl, at
-			trimCache(lib.playlists, 24, id)
-			for k := range lib.plAt {
-				if _, ok := lib.playlists[k]; !ok {
-					delete(lib.plAt, k)
-				}
-			}
-			bump(lib.plRev)
+			lib.cachePlaylist(id, pl, at)
 			if thenPlay {
 				a.pl.PlayQueue(pl.Tracks, firstPlayable(pl.Tracks))
 			}
@@ -1177,16 +1212,21 @@ func (a *app) freshenPlaylist(lib *library, id string) {
 				was.Name != before.Name || was.Saved != before.Saved {
 				return
 			}
-			lib.playlists[id], lib.plAt[id] = pl, at
-			trimCache(lib.playlists, 24, id)
-			for k := range lib.plAt {
-				if _, ok := lib.playlists[k]; !ok {
-					delete(lib.plAt, k)
-				}
-			}
-			bump(lib.plRev)
+			lib.cachePlaylist(id, pl, at)
 		})
 	}()
+}
+
+// cachePlaylist keeps the freshness timestamps in step with cached playlists.
+func (lib *library) cachePlaylist(id string, pl *music.Playlist, at time.Time) {
+	lib.playlists[id], lib.plAt[id] = pl, at
+	trimCache(lib.playlists, 24, id)
+	for k := range lib.plAt {
+		if _, ok := lib.playlists[k]; !ok {
+			delete(lib.plAt, k)
+		}
+	}
+	bump(lib.plRev)
 }
 
 // sameList reports whether x and y are one list, not two alike: the app's
@@ -1248,6 +1288,18 @@ func (a *app) navItems() []navItem {
 	return a.navItemsOf(a.library)
 }
 
+func homeHasStations(home *music.Browse) bool {
+	if home == nil {
+		return false
+	}
+	for _, section := range home.Sections {
+		if len(section.Stations) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // navItemsOf returns the top-bar navigation entries for lib: its Navigation in
 // order, or the default set of pages it supports, ensuring Playlists remains
 // reachable whenever the source supports playlists.
@@ -1276,6 +1328,9 @@ func (a *app) navItemsOf(lib *library) []navItem {
 		}
 		b, ok := builtinPages[n.Builtin]
 		if !ok || b.needs != "" && !lib.can(b.needs) {
+			continue
+		}
+		if n.Builtin == "stations" && homeHasStations(lib.home) {
 			continue
 		}
 		if n.Builtin == "playlists" {

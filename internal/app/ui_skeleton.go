@@ -249,11 +249,11 @@ func (a *app) trackSkeleton(s shimmer, covers bool, header func()) {
 	h := sz.Peek().Height
 	wide := paperContentWidth(w) > 740
 	top, bottom := a.insets()
+	collection := isCollectionRoute(a.route.Peek().page)
 	ui.Column().Key("skeleton").Style(
 		style.Grow(1),
 		style.Dynamic(func() style.Attr {
-			pad := max(float32(12), paperMarginX(sz.Get().Width)-12)
-			return style.Padding(top+pageGap, pad, bottom+32, pad)
+			return trackListPadding(sz.Get().Width, top, bottom, collection)
 		}),
 	).Children(func() {
 		ui.Column().Style(style.Padding(0, 12, 0, 12)).Children(header)
@@ -281,20 +281,19 @@ func (a *app) trackSkeleton(s shimmer, covers bool, header func()) {
 
 // playlistHeaderSkeleton is playlistHeader while the playlist loads.
 func (a *app) playlistHeaderSkeleton(s shimmer) {
-	ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 26, 0)).Children(func() {
+	collectionHero(collectionHeroBottom, func() {
 		s.bone(14).Style(style.Width(heroCoverSize), style.Height(heroCoverSize))
-		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(func() {
-			s.text(12, 1.3).Style(style.Width(36))
-			s.text(28, 1.2).Style(style.Width(style.Percent(48)))
-			s.text(13, 1.3).Style(style.Width(180))
-			ui.Column().Style(style.Margin(2, 0, 0, 0)).Children(func() {
-				s.text(12, 1.45).Style(style.Width(style.Percent(78)))
-				s.text(12, 1.45).Style(style.Width(style.Percent(52)))
-			})
-			ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() {
-				s.bone(18).Style(style.Width(92), style.Height(36))
-				s.bone(18).Style(style.Width(120), style.Height(36))
-			})
+	}, func() {
+		s.text(12, 1.3).Style(style.Width(36))
+		s.text(28, 1.2).Style(style.Width(style.Percent(48)))
+		s.text(13, 1.3).Style(style.Width(180))
+		ui.Column().Style(style.Margin(2, 0, 0, 0)).Children(func() {
+			s.text(12, 1.45).Style(style.Width(style.Percent(78)))
+			s.text(12, 1.45).Style(style.Width(style.Percent(52)))
+		})
+		collectionHeroActions(func() {
+			s.bone(18).Style(style.Width(92), style.Height(36))
+			s.bone(18).Style(style.Width(120), style.Height(36))
 		})
 	})
 }

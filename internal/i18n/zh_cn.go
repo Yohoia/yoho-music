@@ -178,6 +178,7 @@ var zhCN = map[string]string{
 	"Music without end":           "无尽音乐",
 	"Mute":                        "静音",
 	"My Page":                     "我的主页",
+	"Mine":                        "我的",
 	"My Playlists":                "我的歌单",
 	"New Playlist":                "新建歌单",
 	"New Playlist…":               "新建歌单…",
@@ -239,6 +240,7 @@ var zhCN = map[string]string{
 	"Save changes":                           "保存修改",
 	"Save|library":                           "收藏",
 	"Saved":                                  "已收藏",
+	"Saved|playlists":                        "收藏",
 	"Saved Albums":                           "收藏的专辑",
 	"Saved Playlists":                        "收藏的歌单",
 	"Search Settings":                        "搜索设置",
@@ -428,6 +430,9 @@ var zhCN = map[string]string{
 	"Update %s":           "更新 %s",
 	"Update":              "更新",
 	"Removing…":           "正在移除…",
+	"Spin Wall":           "转一转",
+	"Spinning…":           "转动中…",
+	"Drag or scroll to drift · Click to preview": "拖拽或滚轮漫游 · 点击试听",
 }
 
 // zhSourceAliases maps Chinese music-source display names to their English

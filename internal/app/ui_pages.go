@@ -250,13 +250,17 @@ func (a *app) emptyHome() {
 
 // playlistCard is an [untitled]-style 5-column cover card for a playlist.
 func (a *app) playlistCard(pl *music.Playlist) ui.Element {
-	lib := a.library
-	id := pl.ID
-	return a.coverCardFull(pl.Name, pl.ImageURL, playlistLine(pl), func() { a.loadPlaylist(lib, id, true) }, func() {
-		a.shufflePlaylist(lib, id)
-	}, func() {
-		a.open(route{page: pagePlaylist, id: id})
-	}, nil).Key(id)
+	actions := a.playlistActions(a.library, pl.ID, nil)
+	return a.coverCardFull(pl.Name, pl.ImageURL, playlistLine(pl), actions).Key(pl.ID)
+}
+
+func (a *app) playlistActions(lib *library, id string, extraMenu func(*ui.Menu)) coverActions {
+	return coverActions{
+		play:      func() { a.loadPlaylist(lib, id, true) },
+		shuffle:   func() { a.shufflePlaylist(lib, id) },
+		open:      func() { a.open(route{page: pagePlaylist, id: id}) },
+		extraMenu: extraMenu,
+	}
 }
 
 // shufflePlaylist loads a playlist if needed and starts playing it shuffled.
@@ -297,7 +301,7 @@ func playlistLine(pl *music.Playlist) string {
 // its name and a line under that. The button on the cover, if there's something
 // for it to call, calls play; clicking the card calls open.
 func (a *app) coverCard(name, cover, sub string, play, open func()) ui.Element {
-	return a.coverCardFull(name, cover, sub, play, nil, open, nil)
+	return a.coverCardFull(name, cover, sub, coverActions{play: play, open: open})
 }
 
 var (
@@ -307,42 +311,54 @@ var (
 	hoverOpacity15 = ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut}, Opacity: true})
 )
 
-// coverCardWith renders an [untitled]-style library card with 15pt rounded cover,
-// diagonal fallback gradient, hover scale 1.02 + overhanging 42×42 ink play badge,
-// single-line title, single-line subtitle, and trailing ••• menu button.
-func (a *app) coverCardWith(name, cover string, icon *ui.SVG, sub string, play, open func()) ui.Element {
-	return a.coverCardFull(name, cover, sub, play, nil, open, nil)
+// coverActions supplies the actions shared by the menu and controls on a cover.
+type coverActions struct {
+	play, shuffle, open func()
+	extraMenu           func(*ui.Menu)
 }
 
-func (a *app) coverCardFull(name, cover, sub string, play, shuffle, open func(), extraMenu func(*ui.Menu)) ui.Element {
+func (actions coverActions) menu(m *ui.Menu) {
+	if actions.play != nil {
+		m.Item(T("Play")).OnClick(actions.play)
+	}
+	if actions.shuffle != nil {
+		m.Item(T("Shuffle")).OnClick(actions.shuffle)
+	}
+	if actions.open != nil {
+		m.Item(T("Open")).OnClick(actions.open)
+	}
+	if actions.extraMenu != nil {
+		if actions.play != nil || actions.shuffle != nil || actions.open != nil {
+			m.Separator()
+		}
+		actions.extraMenu(m)
+	}
+}
+
+func (a *app) coverMoreButton(key string, size, radius float32, menu func(*ui.Menu)) {
+	more := ui.ButtonBase().Key(key).Style(
+		style.Width(size), style.Height(size), style.Radius(radius),
+		style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+		style.Hover(style.Background(a.pal.hover)),
+		iconButtonFeedback(headerBtnTransition, 0.92),
+	).FocusRing(false).Label(T("More"))
+	more.Children(func() {
+		buttonGlyph(more, iconMore, 14, style.TextColor(cardSubColor))
+	})
+	more.Menu(menu)
+}
+
+func (a *app) coverCardFull(name, cover, sub string, actions coverActions) ui.Element {
 	p := a.pal
 	hovered := ui.NewSignal(false)
 	btnHovered := ui.NewSignal(false)
 	activeHover := ui.NewMemo(func() bool { return hovered.Get() || btnHovered.Get() })
 
-	menuFn := func(m *ui.Menu) {
-		if play != nil {
-			m.Item(T("Play")).OnClick(play)
-		}
-		if shuffle != nil {
-			m.Item(T("Shuffle")).OnClick(shuffle)
-		}
-		if open != nil {
-			m.Item(T("Open")).OnClick(open)
-		}
-		if extraMenu != nil {
-			if play != nil || shuffle != nil || open != nil {
-				m.Separator()
-			}
-			extraMenu(m)
-		}
-	}
-
 	card := ui.Column().Style(
 		style.Width(style.Fill), style.Gap(10), style.Align(style.Stretch),
 	)
-	if extraMenu != nil {
-		card.ContextMenu(extraMenu)
+	if actions.extraMenu != nil {
+		card.ContextMenu(actions.extraMenu)
 	}
 	card.Children(func() {
 		// Square 1:1 cover container; do NOT set Overflow(Clip) on scaled parent so GPU draws smoothly.
@@ -369,11 +385,11 @@ func (a *app) coverCardFull(name, cover, sub string, play, shuffle, open func(),
 			art.Children(func() {
 				a.coverFillFallback(cover, name, 400, cardCoverRadius)
 			})
-			if open != nil {
-				art.OnClick(open)
+			if actions.open != nil {
+				art.OnClick(actions.open)
 			}
-			if play != nil {
-				a.coverPlayButton(activeHover, btnHovered, name, play)
+			if actions.play != nil {
+				a.coverPlayButton(activeHover, btnHovered, name, actions.play)
 			}
 		})
 
@@ -386,8 +402,8 @@ func (a *app) coverCardFull(name, cover, sub string, play, shuffle, open func(),
 			titleBtn.Children(func() {
 				ui.Text(name).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(cardTitleColor), style.SingleLine(true), style.MinWidth(0))
 			})
-			if open != nil {
-				titleBtn.OnClick(open)
+			if actions.open != nil {
+				titleBtn.OnClick(actions.open)
 			}
 
 			ui.Row().Style(style.Align(style.Center), style.Gap(4)).Children(func() {
@@ -396,16 +412,7 @@ func (a *app) coverCardFull(name, cover, sub string, play, shuffle, open func(),
 				} else {
 					ui.Box().Style(style.Grow(1))
 				}
-				more := ui.ButtonBase().Key("more").Style(
-					style.Width(22), style.Height(22), style.Radius(5),
-					style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
-					style.Hover(style.Background(p.hover)),
-					iconButtonFeedback(headerBtnTransition, 0.92),
-				).FocusRing(false).Label(T("More"))
-				more.Children(func() {
-					buttonGlyph(more, iconMore, 14, style.TextColor(cardSubColor))
-				})
-				more.Menu(menuFn)
+				a.coverMoreButton("more", 22, 5, actions.menu)
 			})
 		})
 	})
@@ -497,6 +504,13 @@ func (a *app) coverPlayButton(cardHovered *ui.Memo[bool], btnHovered *ui.Signal[
 	})
 }
 
+func collectionCoverURL(cover string, tracks []music.Track) string {
+	if cover == "" && len(tracks) > 0 {
+		return tracks[0].Album.ImageURL
+	}
+	return cover
+}
+
 func (a *app) playlistPage() {
 	id := a.route.Peek().id
 	lib := a.library
@@ -512,63 +526,45 @@ func (a *app) playlistPage() {
 			a.trackSkeleton(s, true, func() { a.playlistHeaderSkeleton(s) })
 			return
 		}
-		coverURL := pl.ImageURL
-		if coverURL == "" && len(pl.Tracks) > 0 {
-			coverURL = pl.Tracks[0].Album.ImageURL
-		}
-		a.collectionTrackRows(pl.Tracks, true, pl.Name, coverURL, func() { a.playlistHeader(pl) })
+		coverURL := collectionCoverURL(pl.ImageURL, pl.Tracks)
+		a.collectionTrackRows(pl.Tracks, true, pl.Name, coverURL, func() { a.playlistHeader(pl, coverURL) })
 	})
 }
 
-func (a *app) playlistHeader(pl *music.Playlist) {
+func (a *app) playlistHeader(pl *music.Playlist, coverURL string) {
 	p := a.pal
 	lib := a.library
-	coverURL := pl.ImageURL
-	if coverURL == "" && len(pl.Tracks) > 0 {
-		coverURL = pl.Tracks[0].Album.ImageURL
-	}
-	ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 26, 0)).Children(func() {
-		ui.Box().Style(
-			style.Width(heroCoverSize), style.Height(heroCoverSize), style.Radius(14), style.NoShrink(true),
-			style.BorderWidth(1), style.BorderColor(coverBorderTint),
-			style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 24, Color: p.cardShade}),
-		).Children(func() {
-			a.coverFillFallback(coverURL, pl.Name, 600, 14)
-		})
-		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(func() {
-			ui.Text(T("Playlist")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.muted))
-			ui.Text(pl.Name).Style(style.FontSize(28), style.FontWeight(700), style.LetterSpacing(-0.5), style.MaxLines(2), style.LineHeight(1.2))
-			var meta []string
-			if pl.Owner != "" {
-				meta = append(meta, pl.Owner)
-			}
-			meta = append(meta, i18n.Songs(len(pl.Tracks)))
-			if total := totalDuration(pl.Tracks); total > 0 {
-				meta = append(meta, clock(total))
-			}
-			ui.Text(strings.Join(meta, " · ")).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.muted), style.SingleLine(true))
-			if d := strings.TrimSpace(pl.Description); d != "" {
-				ui.Text(strings.ReplaceAll(d, "\n", " ")).Style(style.FontSize(12), style.TextColor(p.muted), style.MaxLines(2), style.LineHeight(1.45), style.Margin(2, 0, 0, 0))
-			}
-			ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() {
-				a.collectionPlayButtons(pl.Tracks)
-				ui.Dynamic(func() {
-					lib.mineRev.Get()
-					lib.plRev.Get()
-					if a.savable(pl) {
-						icon, label := iconPlus, TC("Save", "library")
-						if a.isSaved(pl) {
-							icon, label = iconCheck, T("Saved")
-						}
-						pillButton(icon, label, collectionSubtleBtnBg, p.text).Key("save-playlist").OnClick(func() {
-							a.toggleSaved(*pl)
-						})
+	a.collectionArtworkHero(T("Playlist"), pl.Name, coverURL, collectionHeroBottom, func() {
+		var meta []string
+		if pl.Owner != "" {
+			meta = append(meta, pl.Owner)
+		}
+		meta = append(meta, i18n.Songs(len(pl.Tracks)))
+		if total := totalDuration(pl.Tracks); total > 0 {
+			meta = append(meta, clock(total))
+		}
+		ui.Text(strings.Join(meta, " · ")).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.muted), style.SingleLine(true))
+		if d := strings.TrimSpace(pl.Description); d != "" {
+			ui.Text(strings.ReplaceAll(d, "\n", " ")).Style(style.FontSize(12), style.TextColor(p.muted), style.MaxLines(2), style.LineHeight(1.45), style.Margin(2, 0, 0, 0))
+		}
+		collectionHeroActions(func() {
+			a.collectionPlayButtons(pl.Tracks)
+			ui.Dynamic(func() {
+				lib.mineRev.Get()
+				lib.plRev.Get()
+				if a.savable(pl) {
+					icon, label := iconPlus, TC("Save", "library")
+					if a.isSaved(pl) {
+						icon, label = iconCheck, T("Saved")
 					}
-					if mine := a.editable(pl.ID); mine != nil && (a.can("renamePlaylist") || a.can("deletePlaylist")) {
-						more := iconButton(iconMore, 18, p.muted, T("More")).Key("playlist-more")
-						more.Menu(func(m *ui.Menu) { a.playlistMenu(m, mine) })
-					}
-				})
+					pillButton(icon, label, collectionSubtleBtnBg, p.text).Key("save-playlist").OnClick(func() {
+						a.toggleSaved(*pl)
+					})
+				}
+				if mine := a.editable(pl.ID); mine != nil && (a.can("renamePlaylist") || a.can("deletePlaylist")) {
+					more := iconButton(iconMore, 18, p.muted, T("More")).Key("playlist-more")
+					more.Menu(func(m *ui.Menu) { a.playlistMenu(m, mine) })
+				}
 			})
 		})
 	})
@@ -596,40 +592,34 @@ func (a *app) collectionPlayButtons(tracks []music.Track) {
 func (a *app) playButtonsWith(tracks []music.Track, secondaryBg style.Color) {
 	p := a.pal
 	pillButton(iconPlay, T("Play"), p.button, p.onButton).Key("play").Style(style.Padding(0, 24)).OnClick(func() {
-		if a.pl.Shuffle() {
-			a.pl.ToggleShuffle()
-		}
-		a.pl.PlayQueue(tracks, firstPlayable(tracks))
+		a.playInOrder(tracks)
 	})
 	pillButton(iconShuffle, T("Shuffle"), secondaryBg, p.text).Key("shuffle").Style(style.Padding(0, 20)).OnClick(func() {
 		a.pl.PlayShuffled(tracks)
 	})
 }
 
-// likedPage lists the songs the listener likes, loaded a page at a time.
+func (a *app) playInOrder(tracks []music.Track) {
+	if a.pl.Shuffle() {
+		a.pl.ToggleShuffle()
+	}
+	a.pl.PlayQueue(tracks, firstPlayable(tracks))
+}
+
+// likedPage shows the listener's liked songs as a skiper73-style Infinite Canvas.
 func (a *app) likedPage() {
 	lib := a.library
 	header := func() {
 		p := a.pal
-		ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 26, 0)).Children(func() {
-			ui.Box().Style(
-				style.Width(heroCoverSize), style.Height(heroCoverSize), style.Radius(14), style.NoShrink(true),
-				style.Align(style.Center), style.Justify(style.Center),
-				style.BorderWidth(1), style.BorderColor(coverBorderTint),
-				style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 24, Color: p.cardShade}),
-				style.TextColor(white),
+		collectionHero(collectionHeroBottom, func() {
+			a.collectionHeroCover(func() {
+				ui.Icon(iconHeartFill).Style(style.Width(72), style.Height(72))
+			}, style.Align(style.Center), style.Justify(style.Center), style.TextColor(white),
 				ui.GradientFill(ui.LinearGradient{Angle: 135, From: style.Hex("#fa2cd1"), To: style.Hex("#802be4")}),
-			).Children(func() { ui.Icon(iconHeartFill).Style(style.Width(72), style.Height(72)) })
-			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(func() {
-				ui.Text(T("Playlist")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.muted))
-				ui.Text(a.builtinTitle("liked")).Style(style.FontSize(28), style.FontWeight(700), style.LetterSpacing(-0.5))
-				if lib.likedPaged.loaded {
-					ui.Text(i18n.Songs(len(lib.likedList))).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.muted))
-				}
-				if len(lib.likedList) > 0 {
-					ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() { a.collectionPlayButtons(lib.likedList) })
-				}
-			})
+			)
+		}, func() {
+			ui.Text(T("Playlist")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.muted))
+			ui.Text(a.builtinTitle("liked")).Style(style.FontSize(28), style.FontWeight(700), style.LetterSpacing(-0.5))
 		})
 	}
 	ui.Dynamic(func() {
@@ -642,16 +632,11 @@ func (a *app) likedPage() {
 			a.trackSkeleton(a.pageShimmer(), true, header)
 			return
 		}
-		coverURL := ""
-		if len(lib.likedList) > 0 {
-			coverURL = lib.likedList[0].Album.ImageURL
+		if len(lib.likedList) == 0 {
+			a.empty(T("Songs you like will show here"))
+			return
 		}
-		a.collectionTrackRows(lib.likedList, true, a.builtinTitle("liked"), coverURL, header, func() {
-			a.pageFoot(func() paged { lib.likedRev.Get(); return lib.likedPaged }, func() { a.loadLikedPage(lib) })
-			if len(lib.likedList) == 0 {
-				a.empty(T("Songs you like will show here"))
-			}
-		})
+		a.likedInfiniteCanvas(lib.likedList)
 	})
 }
 
@@ -747,6 +732,17 @@ func (a *app) collectionTrackRows(tracks []music.Track, covers bool, coverTitle,
 	})
 }
 
+func trackListPadding(width, top, bottom float32, collection bool) style.Attr {
+	margin := paperMarginX(width)
+	topPad := top + pageGap
+	if collection {
+		margin = collectionMarginX(width)
+		topPad = collectionTopPad
+	}
+	pad := max(float32(12), margin-12)
+	return style.Padding(topPad, pad, bottom+32, pad)
+}
+
 func (a *app) trackRowsIn(tracks []music.Track, covers, collection bool, header func(), footer ...func()) {
 	// A song's menu can take it out of the playlist it is listed in.
 	var pid string
@@ -775,12 +771,7 @@ func (a *app) trackRowsIn(tracks []music.Track, covers, collection bool, header 
 	}).RowStyle(style.Width(style.Fill)).Style(
 		style.Grow(1),
 		style.Dynamic(func() style.Attr {
-			margin := paperMarginX(sz.Get().Width)
-			if collection {
-				margin = collectionMarginX(sz.Get().Width)
-			}
-			pad := max(float32(12), margin-12)
-			return style.Padding(top+pageGap, pad, bottom+32, pad)
+			return trackListPadding(sz.Get().Width, top, bottom, collection)
 		}),
 	)
 	l.Key(a.route.Peek()).TrackScroll(a.pageScroll).ScrollbarInsets(style.Pad(top, 0, bottom, 0))

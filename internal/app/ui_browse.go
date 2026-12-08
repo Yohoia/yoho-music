@@ -147,9 +147,14 @@ const (
 	rowAlbums
 	rowArtists
 	rowPlaylists
+	rowHomePlaylists
 	rowShows
 	rowStations
+	rowHomeRadioDeck
+	rowHomeStations
 	rowLinks
+	rowHomeLinks
+	rowHomePairedLinks
 	rowEmpty
 )
 
@@ -159,6 +164,11 @@ func isHomeTrackColumn(sec *music.Section) bool {
 		(len(sec.Tracks) > 0 || sec.Empty != "")
 }
 
+func isHomeLinkSection(sec *music.Section) bool {
+	return len(sec.Links) >= 2 && len(sec.Links) <= 4 &&
+		len(sec.Tracks)+len(sec.Albums)+len(sec.Artists)+len(sec.Playlists)+len(sec.Shows)+len(sec.Stations) == 0
+}
+
 // browseLayout lays out page in rows. The first section of Home, if tracks, is
 // the card that leads it; consecutive track sections on Home pair into two
 // columns, and distinct sections are separated by dashed dividers.
@@ -166,43 +176,81 @@ func browseLayout(page *music.Browse, pageID string, cols int) []browseRow {
 	var rows []browseRow
 	home := pageID == ""
 	emitted := false
+	hoistedStation := -1
+	if home {
+		for s := range page.Sections {
+			if len(page.Sections[s].Stations) >= 2 {
+				hoistedStation = s
+				rows = append(rows, browseRow{rowHomeRadioDeck, s, 0, len(page.Sections[s].Stations)})
+				emitted = true
+				break
+			}
+		}
+	}
 	cards := func(kind rowKind, s, n int) {
 		for from := 0; from < n; from += cols {
 			rows = append(rows, browseRow{kind, s, from, min(from+cols, n)})
 		}
 	}
-	for s := 0; s < len(page.Sections); s++ {
-		sec := &page.Sections[s]
-		if s == 0 && home && len(sec.Tracks) > 0 {
-			rows = append(rows, browseRow{rowFeature, s, 0, 0})
-			emitted = true
-			if len(sec.Albums)+len(sec.Artists)+len(sec.Playlists)+len(sec.Shows)+len(sec.Stations)+len(sec.Links) == 0 {
-				continue
-			}
-			cards(rowAlbums, s, len(sec.Albums))
-			cards(rowArtists, s, len(sec.Artists))
+	sectionCards := func(s int, sec *music.Section, stationsCount int) {
+		cards(rowAlbums, s, len(sec.Albums))
+		cards(rowArtists, s, len(sec.Artists))
+		if home && len(sec.Playlists) >= 3 {
+			rows = append(rows, browseRow{rowHomePlaylists, s, 0, len(sec.Playlists)})
+		} else {
 			cards(rowPlaylists, s, len(sec.Playlists))
-			cards(rowShows, s, len(sec.Shows))
-			cards(rowStations, s, len(sec.Stations))
+		}
+		cards(rowShows, s, len(sec.Shows))
+		if home && stationsCount >= 2 && stationsCount <= 4 {
+			rows = append(rows, browseRow{rowHomeStations, s, 0, stationsCount})
+		} else {
+			cards(rowStations, s, stationsCount)
+		}
+		if home && len(sec.Links) >= 2 && len(sec.Links) <= 4 {
+			rows = append(rows, browseRow{rowHomeLinks, s, 0, len(sec.Links)})
+		} else {
 			cards(rowLinks, s, len(sec.Links))
-			continue
 		}
-		if home && isHomeTrackColumn(sec) && s+1 < len(page.Sections) && isHomeTrackColumn(&page.Sections[s+1]) {
-			if emitted {
-				rows = append(rows, browseRow{rowDivider, s, 0, 0})
-			}
-			rows = append(rows, browseRow{rowPairedTracks, s, s, s + 1})
-			emitted = true
-			s++
-			continue
-		}
-		hasContent := sec.Title != "" || sec.MorePage != "" || len(sec.Tracks)+len(sec.Albums)+len(sec.Artists)+len(sec.Playlists)+len(sec.Shows)+len(sec.Stations)+len(sec.Links) > 0 || sec.Empty != ""
-		if !hasContent {
-			continue
-		}
+	}
+	startSection := func(s int) {
 		if emitted {
 			rows = append(rows, browseRow{rowDivider, s, 0, 0})
 		}
+		emitted = true
+	}
+	for s := 0; s < len(page.Sections); s++ {
+		sec := &page.Sections[s]
+		stationsCount := len(sec.Stations)
+		if s == hoistedStation {
+			stationsCount = 0
+			// If this section only held the hoisted stations, remove it completely from below.
+			if len(sec.Tracks)+len(sec.Albums)+len(sec.Artists)+len(sec.Playlists)+len(sec.Shows)+len(sec.Links) == 0 && sec.Empty == "" {
+				continue
+			}
+		}
+		if s == 0 && home && len(sec.Tracks) > 0 {
+			startSection(s)
+			rows = append(rows, browseRow{rowFeature, s, 0, 0})
+			sectionCards(s, sec, stationsCount)
+			continue
+		}
+		if home && isHomeTrackColumn(sec) && s+1 < len(page.Sections) && isHomeTrackColumn(&page.Sections[s+1]) {
+			startSection(s)
+			rows = append(rows, browseRow{rowPairedTracks, s, s, s + 1})
+			s++
+			continue
+		}
+		if home && isHomeLinkSection(sec) && s+1 < len(page.Sections) && isHomeLinkSection(&page.Sections[s+1]) {
+			startSection(s)
+			rows = append(rows, browseRow{rowHomePairedLinks, s, s, s + 1})
+			s++
+			continue
+		}
+		hasContent := sec.Title != "" || sec.MorePage != "" || len(sec.Tracks)+len(sec.Albums)+len(sec.Artists)+len(sec.Playlists)+len(sec.Shows)+stationsCount+len(sec.Links) > 0 || sec.Empty != ""
+		if !hasContent {
+			continue
+		}
+		startSection(s)
 		if sec.Title != "" || sec.MorePage != "" {
 			rows = append(rows, browseRow{rowTitle, s, 0, 0})
 		}
@@ -215,16 +263,10 @@ func browseLayout(page *music.Browse, pageID string, cols int) []browseRow {
 				}
 			}
 		}
-		cards(rowAlbums, s, len(sec.Albums))
-		cards(rowArtists, s, len(sec.Artists))
-		cards(rowPlaylists, s, len(sec.Playlists))
-		cards(rowShows, s, len(sec.Shows))
-		cards(rowStations, s, len(sec.Stations))
-		cards(rowLinks, s, len(sec.Links))
-		if sec.Empty != "" && len(sec.Tracks)+len(sec.Albums)+len(sec.Artists)+len(sec.Playlists)+len(sec.Shows)+len(sec.Stations)+len(sec.Links) == 0 {
+		sectionCards(s, sec, stationsCount)
+		if sec.Empty != "" && len(sec.Tracks)+len(sec.Albums)+len(sec.Artists)+len(sec.Playlists)+len(sec.Shows)+stationsCount+len(sec.Links) == 0 {
 			rows = append(rows, browseRow{rowEmpty, s, 0, 0})
 		}
-		emitted = true
 	}
 	return rows
 }
@@ -282,6 +324,16 @@ func (a *app) browseRows(page *music.Browse, pageID string, header func()) {
 			a.homePairedTrackColumns(&page.Sections[r.from], &page.Sections[r.to])
 		case rowHomeTracks:
 			a.homeTrackGrid(sec.Tracks[:r.to])
+		case rowHomeLinks:
+			a.homeLinkAccordion(sec.Links[r.from:r.to])
+		case rowHomePairedLinks:
+			a.homeLinkExpandDeck(&page.Sections[r.from], &page.Sections[r.to])
+		case rowHomePlaylists:
+			a.homePlaylistExpand(sec.Playlists[r.from:r.to])
+		case rowHomeRadioDeck:
+			a.homeRadioSwipeHero(sec.Title, sec.Stations[r.from:r.to])
+		case rowHomeStations:
+			a.homeStationModes(sec.Stations[r.from:r.to])
 		case rowEmpty:
 			ui.Column().Style(style.Margin(0, 12, cardRowGap, 12)).Children(func() { a.empty(sec.Empty) })
 		default:
@@ -339,7 +391,7 @@ func (a *app) homePairedTrackColumns(left, right *music.Section) {
 				ui.Text(sec.Title).Style(style.FontSize(16), style.FontWeight(600), style.TextColor(p.text), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 				if sec.MorePage != "" {
 					morePage := sec.MorePage
-					more := ui.ButtonBase().Key("more-" + morePage).Style(
+					more := ui.ButtonBase().Key("more-"+morePage).Style(
 						style.Padding(2, 6), style.Radius(6), style.Gap(2), style.Align(style.Center),
 						style.Hover(style.Background(p.hover)),
 					).FocusRing(false).Label(T("See All"))

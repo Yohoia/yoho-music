@@ -63,82 +63,64 @@ func (a *app) albumPage() {
 			a.trackSkeleton(s, false, func() { a.playlistHeaderSkeleton(s) })
 			return
 		}
-		coverURL := d.album.Album.ImageURL
-		if coverURL == "" && len(d.album.Tracks) > 0 {
-			coverURL = d.album.Tracks[0].Album.ImageURL
-		}
-		a.collectionTrackRows(d.album.Tracks, false, d.album.Album.Name, coverURL, func() { a.albumHeader(d) })
+		coverURL := collectionCoverURL(d.album.Album.ImageURL, d.album.Tracks)
+		a.collectionTrackRows(d.album.Tracks, false, d.album.Album.Name, coverURL, func() { a.albumHeader(d, coverURL) })
 	})
 }
 
-func (a *app) albumHeader(d *albumData) {
+func (a *app) albumHeader(d *albumData, coverURL string) {
 	p := a.pal
 	lib := a.library
 	al := &d.album.Album
 	tracks := d.album.Tracks
-	coverURL := al.ImageURL
-	if coverURL == "" && len(tracks) > 0 {
-		coverURL = tracks[0].Album.ImageURL
-	}
-	ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 26, 0)).Children(func() {
-		ui.Box().Style(
-			style.Width(heroCoverSize), style.Height(heroCoverSize), style.Radius(14), style.NoShrink(true),
-			style.BorderWidth(1), style.BorderColor(coverBorderTint),
-			style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 24, Color: p.cardShade}),
-		).Children(func() {
-			a.coverFillFallback(coverURL, al.Name, 600, 14)
-		})
-		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(func() {
-			ui.Text(T("Album")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.muted))
-			ui.Text(al.Name).Style(style.FontSize(28), style.FontWeight(700), style.LetterSpacing(-0.5), style.MaxLines(2), style.LineHeight(1.2))
-			ui.RichText(func() {
-				for i, ar := range al.Artists {
-					if i > 0 {
-						ui.Text(", ")
-					}
-					if ar.ID != "" && a.can("artist") {
-						a.link(ar.Name, p.muted, p.text, route{page: pageArtist, id: ar.ID})
-					} else {
-						ui.Text(ar.Name)
-					}
+	a.collectionArtworkHero(T("Album"), al.Name, coverURL, collectionHeroBottom, func() {
+		ui.RichText(func() {
+			for i, ar := range al.Artists {
+				if i > 0 {
+					ui.Text(", ")
 				}
-				meta := []string{i18n.Songs(len(tracks))}
-				if al.Released != "" {
-					meta = append([]string{al.Released}, meta...)
+				if ar.ID != "" && a.can("artist") {
+					a.link(ar.Name, p.muted, p.text, route{page: pageArtist, id: ar.ID})
+				} else {
+					ui.Text(ar.Name)
 				}
-				if total := totalDuration(tracks); total > 0 {
-					meta = append(meta, clock(total))
-				}
-				sep := ""
-				if len(al.Artists) > 0 {
-					sep = " · "
-				}
-				ui.Text(sep + strings.Join(meta, " · "))
-			}).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.muted))
-			ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() {
-				a.collectionPlayButtons(tracks)
-				if a.can("saveAlbum") {
-					pillButtonDyn(
-						func() *ui.SVG {
-							lib.pageRev.Get()
-							if al.Saved {
-								return iconCheck
-							}
-							return iconPlus
-						},
-						func() string {
-							lib.pageRev.Get()
-							if al.Saved {
-								return T("Saved")
-							}
-							return TC("Save", "library")
-						},
-						collectionSubtleBtnBg, p.text,
-					).Key("save-album").OnClick(func() {
-						a.toggleAlbumSaved(lib, d)
-					})
-				}
-			})
+			}
+			meta := []string{i18n.Songs(len(tracks))}
+			if al.Released != "" {
+				meta = append([]string{al.Released}, meta...)
+			}
+			if total := totalDuration(tracks); total > 0 {
+				meta = append(meta, clock(total))
+			}
+			sep := ""
+			if len(al.Artists) > 0 {
+				sep = " · "
+			}
+			ui.Text(sep + strings.Join(meta, " · "))
+		}).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.muted))
+		collectionHeroActions(func() {
+			a.collectionPlayButtons(tracks)
+			if a.can("saveAlbum") {
+				pillButtonDyn(
+					func() *ui.SVG {
+						lib.pageRev.Get()
+						if al.Saved {
+							return iconCheck
+						}
+						return iconPlus
+					},
+					func() string {
+						lib.pageRev.Get()
+						if al.Saved {
+							return T("Saved")
+						}
+						return TC("Save", "library")
+					},
+					collectionSubtleBtnBg, p.text,
+				).Key("save-album").OnClick(func() {
+					a.toggleAlbumSaved(lib, d)
+				})
+			}
 		})
 	})
 }
@@ -291,5 +273,5 @@ func (a *app) albumCard(al *music.Album) {
 		shuffle = func() { a.playAlbum(lib, id, true) }
 		open = func() { a.open(route{page: pageAlbum, id: id}) }
 	}
-	a.coverCardFull(al.Name, al.ImageURL, strings.Join(meta, " · "), play, shuffle, open, nil).Key(id)
+	a.coverCardFull(al.Name, al.ImageURL, strings.Join(meta, " · "), coverActions{play: play, shuffle: shuffle, open: open}).Key(id)
 }

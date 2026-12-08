@@ -441,7 +441,11 @@ func copyFile(from, to string, perm os.FileMode, limit int64) (int64, error) {
 		return 0, err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(to, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, perm)
+	return writeLimitedFile(in, to, perm, limit)
+}
+
+func writeLimitedFile(in io.Reader, path string, perm os.FileMode, limit int64) (int64, error) {
+	out, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, perm)
 	if err != nil {
 		return 0, err
 	}
@@ -538,17 +542,7 @@ func unpackFile(f *zip.File, path string, perm os.FileMode, limit int64) (int64,
 		return 0, err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, perm)
-	if err != nil {
-		return 0, err
-	}
-	defer out.Close()
-	// One byte over says it's too large, rather than cutting it short.
-	n, err := io.Copy(out, io.LimitReader(in, limit+1))
-	if err != nil {
-		return n, err
-	}
-	return n, out.Close()
+	return writeLimitedFile(in, path, perm, limit)
 }
 
 // pluginRoot finds plugin.json: at the top, or in the one folder there.

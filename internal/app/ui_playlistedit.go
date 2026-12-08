@@ -267,12 +267,10 @@ func (a *app) deleteChosen() {
 	gone := func(r route) bool { return r.page == pagePlaylist && r.src == lib.id && r.id == id }
 	a.history = slices.DeleteFunc(a.history, gone)
 	a.forward = slices.DeleteFunc(a.forward, gone)
-	bump(a.historyRev)
 	if gone(a.route.Peek()) {
 		r := route{page: pageHome, src: lib.id}
 		if n := len(a.history); n > 0 {
 			r, a.history = a.history[n-1], a.history[:n-1]
-			bump(a.historyRev)
 		}
 		a.show(r)
 	}

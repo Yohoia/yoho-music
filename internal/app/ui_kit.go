@@ -208,8 +208,8 @@ var (
 		style.RGBA(239, 68, 68, 0.10),
 		style.RGBA(248, 113, 113, 0.14),
 	)
-	dialogBackdropTint = style.RGBA(17, 16, 21, 0.36)
-	dialogLightShadow  = style.LightDark(style.RGBA(0, 0, 0, 0.24), style.RGBA(0, 0, 0, 0.50))
+	dialogBackdropTint     = style.RGBA(17, 16, 21, 0.36)
+	dialogLightShadow      = style.LightDark(style.RGBA(0, 0, 0, 0.24), style.RGBA(0, 0, 0, 0.50))
 	collectionBackdropVeil = ui.LinearGradient{
 		Angle: 180,
 		Stops: []ui.GradientStop{
@@ -389,6 +389,7 @@ const (
 	// collectionWidthPercent and collectionMaxWidth bound collection detail pages (albums, playlists, shows).
 	collectionWidthPercent = 84
 	collectionMaxWidth     = 920
+	collectionHeroBottom   = 26
 )
 
 // paperWrap centers content in a 78%-wide paper column matching the floating header.
@@ -430,6 +431,36 @@ func collectionWrap(children func()) ui.Element {
 		style.MaxWidth(collectionMaxWidth),
 		style.AlignSelf(style.Center),
 	).Children(children)
+}
+
+// collectionHero lays out the artwork and details at the top of a collection.
+func collectionHero(bottom float32, artwork, details func()) {
+	ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, bottom, 0)).Children(func() {
+		artwork()
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(details)
+	})
+}
+
+func (a *app) collectionHeroCover(artwork func(), extra ...style.Attr) {
+	ui.Box().Style(
+		style.Width(heroCoverSize), style.Height(heroCoverSize), style.Radius(14), style.NoShrink(true),
+		style.BorderWidth(1), style.BorderColor(coverBorderTint),
+		style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 24, Color: a.pal.cardShade}),
+	).Style(extra...).Children(artwork)
+}
+
+func (a *app) collectionArtworkHero(kind, title, coverURL string, bottom float32, details func()) {
+	collectionHero(bottom, func() {
+		a.collectionHeroCover(func() { a.coverFillFallback(coverURL, title, 600, 14) })
+	}, func() {
+		ui.Text(kind).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(a.pal.muted))
+		ui.Text(title).Style(style.FontSize(28), style.FontWeight(700), style.LetterSpacing(-0.5), style.MaxLines(2), style.LineHeight(1.2))
+		details()
+	})
+}
+
+func collectionHeroActions(children func()) {
+	ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(children)
 }
 
 // collectionBackdrop paints a full-bleed blurred cover texture (reusing artwork.backdrop

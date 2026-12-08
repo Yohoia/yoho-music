@@ -127,11 +127,11 @@ func TestCollectionBackdropReachesTopEdge(t *testing.T) {
 
 		checkTopMatchesBelow("at-rest")
 
-		// Scrolling activates the pure progressive blur without reintroducing a white strip.
+		// The backdrop still reaches the top while the playlist scrolls.
 		tt.Scroll(ui.Point{X: 760, Y: 400}, 0, 240)
 		settled(tt)
-		if !a.underTop.Peek() {
-			t.Fatalf("dark=%v: expected underTop after scrolling playlist", dark)
+		if a.pageScroll.Y() <= 0.5 {
+			t.Fatalf("dark=%v: expected playlist to scroll", dark)
 		}
 		checkTopMatchesBelow("scrolled")
 	}

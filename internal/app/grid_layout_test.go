@@ -178,11 +178,17 @@ func TestMultiRowFiveColumnGridsDoNotOverlap(t *testing.T) {
 		tt := ui.NewTester(a.view, 1280, 1000)
 		settled(tt)
 
-		names := make([]string, len(charts))
-		for i, c := range charts {
-			names[i] = c.Name
+		// Playlists with 3+ items render in the forward-perspective coverflow carousel:
+		// item 0 centered, item 1 to its right, and the last item wrapped to its left.
+		center, ok0 := tt.Find(charts[0].Name)
+		right, ok1 := tt.Find(charts[1].Name)
+		left, okL := tt.Find(charts[len(charts)-1].Name)
+		if !ok0 || !ok1 || !okL {
+			t.Fatalf("expected center/left/right carousel cards to be visible: ok=(%v,%v,%v)", ok0, okL, ok1)
 		}
-		checkThreeRows(t, tt, names, 70)
+		if !(left.X < center.X && center.X < right.X) {
+			t.Fatalf("unexpected carousel order: left.X=%.1f center.X=%.1f right.X=%.1f", left.X, center.X, right.X)
+		}
 	})
 
 	t.Run("saved albums page", func(t *testing.T) {

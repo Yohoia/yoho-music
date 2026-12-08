@@ -194,19 +194,18 @@ type app struct {
 
 	wasBehind bool // the window wasn't at the front as last built
 
-	captions     captionState      // the episode playing's captions, and the model they take
-	installer    pluginInstaller   // installing and updating plugins
-	community    communityState    // the official registry, for the Plugins page
+	captions     captionState       // the episode playing's captions, and the model they take
+	installer    pluginInstaller    // installing and updating plugins
+	community    communityState     // the official registry, for the Plugins page
 	pluginQuery  *ui.Signal[string] // local filter query on the Installed plugins tab
-	pluginDetail pluginDetailState // 2-column detail & configuration dialog for a plugin
+	pluginDetail pluginDetailState  // 2-column detail & configuration dialog for a plugin
 	// links are the app's links opened before its window was made, macOS
 	// handing over the one it was started with first.
 	links []string
 
-	route      *ui.Signal[route]
-	history    []route
-	forward    []route // the pages gone back from, the last first to go to
-	historyRev *ui.Signal[int]
+	route   *ui.Signal[route]
+	history []route
+	forward []route // the pages gone back from, the last first to go to
 
 	accountOpen *ui.Signal[bool] // the dropdown of the account row shows
 	signIn      signInDialog     // signing in to a source
@@ -235,8 +234,8 @@ type app struct {
 	settingsScroll *ui.ScrollState
 
 	query      *ui.Signal[string]
-	searchOpen *ui.Signal[bool] // Spotlight search modal shows
-	quick      quickSearchState // debounced live results for Spotlight search
+	searchOpen *ui.Signal[bool]      // Spotlight search modal shows
+	quick      quickSearchState      // debounced live results for Spotlight search
 	peek       *ui.Signal[peekState] // right-side artist/album preview drawer
 
 	settingsPage      *ui.Signal[string] // the settings' page that shows
@@ -262,8 +261,14 @@ type app struct {
 	comments    commentState
 	tabCount    rollState // the count on the comments' tab, as it rolls
 
-	radioStarting *ui.Signal[string] // the radio asked for its first songs, or ""
-	stationAt     *ui.Signal[int]    // which of a few stations their switch has chosen
+	radioStarting   *ui.Signal[string] // the radio asked for its first songs, or ""
+	stationAt       *ui.Signal[int]    // which of a few stations their switch has chosen
+	homeRadioAt     *ui.Signal[int]    // unwrapped active index for Home's skiper48 radio card stack
+	playlistsTab      *ui.Signal[int]      // 0 = Mine, 1 = Saved on the Playlists page
+	mineCarouselAt    *ui.Signal[int]      // unwrapped active index for My Playlists perspective carousel
+	savedCarouselAt   *ui.Signal[int]      // unwrapped active index for Saved Playlists perspective carousel
+	likedCanvasPos  *ui.Signal[ui.Point] // cell coordinates (col, row) on the Liked Songs infinite canvas
+	likedCanvasSpin *ui.Signal[bool]     // true while Spin Wall is gliding to a random liked song
 
 	volume          *ui.Signal[float64]
 	volumeOpen      *ui.Signal[bool] // the volume popover of the player bar shows
@@ -272,18 +277,17 @@ type app struct {
 	playbarSpin     playbarSpinState // rotating circular cover & compact equalizer phase
 
 	rowBars barState
-	// underTop and underBottom say whether the page has content under its
-	// bars, which show their scroll edges then.
-	underTop, underBottom *ui.Signal[bool]
-	barScrub              scrubState
-	npScrub               scrubState
-	backdropCache         backdropCache // the backdrop of Now Playing, as last painted
-	npArt                 *artwork      // the cover whose colors Now Playing shows
-	npCoverState          coverState    // the cover of Now Playing, as it is tilted and flicked
-	wallState             wallState     // the wall of the queue's covers, as it is dragged
-	quiet                 quietState    // the quiet parts of the song playing, for its top comments
-	sig                   playerSig
-	quitting              bool
+	// underBottom reports whether the player bar has content below it.
+	underBottom   *ui.Signal[bool]
+	barScrub      scrubState
+	npScrub       scrubState
+	backdropCache backdropCache // the backdrop of Now Playing, as last painted
+	npArt         *artwork      // the cover whose colors Now Playing shows
+	npCoverState  coverState    // the cover of Now Playing, as it is tilted and flicked
+	wallState     wallState     // the wall of the queue's covers, as it is dragged
+	quiet         quietState    // the quiet parts of the song playing, for its top comments
+	sig           playerSig
+	quitting      bool
 
 	settings    settings
 	settingsRev *ui.Signal[int]
@@ -312,7 +316,6 @@ func newApp() *app {
 		libSig:          ui.NewSignal[*library](nil),
 		libsRev:         ui.NewSignal(0),
 		route:           ui.NewSignal(route{}),
-		historyRev:      ui.NewSignal(0),
 		accountOpen:     ui.NewSignal(false),
 		signInOver:      new(atomic.Pointer[mygo.Window]),
 		toast:           ui.NewSignal(""),
@@ -337,10 +340,15 @@ func newApp() *app {
 		queueAt:         -1,
 		radioStarting:   ui.NewSignal(""),
 		stationAt:       ui.NewSignal(0),
+		homeRadioAt:     ui.NewSignal(0),
+		playlistsTab:      ui.NewSignal(0),
+		mineCarouselAt:    ui.NewSignal(0),
+		savedCarouselAt:   ui.NewSignal(0),
+		likedCanvasPos:  ui.NewSignal(ui.Point{}),
+		likedCanvasSpin: ui.NewSignal(false),
 		volume:          ui.NewSignal(0.8),
 		volumeOpen:      ui.NewSignal(false),
 		playbarExpanded: ui.NewSignal(true),
-		underTop:        ui.NewSignal(false),
 		underBottom:     ui.NewSignal(false),
 		settingsRev:     ui.NewSignal(0),
 		updaterRev:      ui.NewSignal(0),

@@ -143,38 +143,40 @@ func (st *scrubState) init() {
 
 func secs(s float64) time.Duration { return time.Duration(s * float64(time.Second)) }
 
-// scrubber shows how far the track is, and seeks where it is dragged or
-// clicked: the bar thickens under the pointer, and its knob shows. With a
-// smoke color, the bar is a comet while music plays: what has played is a
-// streak brightening to the playhead, which glows and trails smoke that
-// rises and fades, thicker as the music is louder. Used by Now Playing and Notch.
-func (a *app) scrubber(st *scrubState, track, fill style.Color, height float32, smokeFn func() style.Color) ui.Element {
+func (a *app) watchScrub(st *scrubState) {
 	st.init()
-	pl := a.pl
-	hovered := ui.NewSignal(false)
-
-	durFn := func() float64 {
-		a.ps.dur.Get()
-		return max(pl.Duration().Seconds(), 1)
-	}
-
-	// Keep st.v synced to playback position when not dragging.
-	ui.Watch(func() time.Duration {
-		return a.ps.pos.Get()
-	}, func(pos, _ time.Duration) {
+	ui.Watch(a.ps.pos.Get, func(pos, _ time.Duration) {
 		if !st.active && !st.held.Peek() {
 			st.v.Set(pos.Seconds())
 		}
 	})
+}
 
-	s := ui.SliderBase(st.v, 0, durFn).Style(style.Height(height), style.Cursor(style.CursorPointer)).FocusRing(false).Label(T("Progress"))
-	s.OnHover(func(in bool) { hovered.Set(in) })
-	s.OnPointer(func(ev ui.PointerEvent) {
+func (a *app) scrubDuration() float64 {
+	a.ps.dur.Get()
+	return max(a.pl.Duration().Seconds(), 1)
+}
+
+// bindScrub seeks once a pointer drag ends, or immediately for other changes
+// such as keyboard input. A view may also follow the pointer during the drag.
+func (a *app) bindScrub(st *scrubState, slider ui.Element, followPointer func(float32)) {
+	seek := func() {
+		end := max(0, a.pl.Duration().Seconds()-1)
+		a.pl.Seek(secs(min(st.v.Peek(), end)))
+	}
+	slider.OnPointer(func(ev ui.PointerEvent) {
 		switch ev.Kind {
 		case ui.PointerPress:
 			if ev.Button == 0 {
 				st.held.Set(true)
 				st.active = true
+				if followPointer != nil {
+					followPointer(ev.X)
+				}
+			}
+		case ui.PointerMove:
+			if st.active && followPointer != nil {
+				followPointer(ev.X)
 			}
 		case ui.PointerRelease, ui.PointerCancel:
 			if st.held.Peek() {
@@ -182,18 +184,31 @@ func (a *app) scrubber(st *scrubState, track, fill style.Color, height float32, 
 			}
 			if st.active {
 				st.active = false
-				dur := pl.Duration().Seconds()
-				pl.Seek(secs(min(st.v.Peek(), max(0, dur-1))))
+				seek()
 			}
 		}
 	})
-	s.OnChange(func() {
+	slider.OnChange(func() {
 		if !st.active && !st.held.Peek() {
-			dur := pl.Duration().Seconds()
-			pl.Seek(secs(min(st.v.Peek(), max(0, dur-1))))
+			seek()
 		}
-		s.Repaint()
+		slider.Repaint()
 	})
+}
+
+// scrubber shows how far the track is, and seeks where it is dragged or
+// clicked: the bar thickens under the pointer, and its knob shows. With a
+// smoke color, the bar is a comet while music plays: what has played is a
+// streak brightening to the playhead, which glows and trails smoke that
+// rises and fades, thicker as the music is louder. Used by Now Playing and Notch.
+func (a *app) scrubber(st *scrubState, track, fill style.Color, height float32, smokeFn func() style.Color) ui.Element {
+	a.watchScrub(st)
+	pl := a.pl
+	hovered := ui.NewSignal(false)
+
+	s := ui.SliderBase(st.v, 0, a.scrubDuration).Style(style.Height(height), style.Cursor(style.CursorPointer)).FocusRing(false).Label(T("Progress"))
+	s.OnHover(func(in bool) { hovered.Set(in) })
+	a.bindScrub(st, s, nil)
 
 	hot := ui.NewMemo(func() bool { return hovered.Get() || st.held.Get() })
 	thick := ui.AnimateTo(func() float32 {
@@ -718,27 +733,13 @@ func (a *app) playbarTrackInfo(tr *music.Track, npCovered *ui.Memo[bool], morph 
 // (1.5pt needles / 1.5pt gaps, #F5D033 warm-yellow playhead, hover hairline and
 // floating PlaybarPreviewPill timestamp) flanked by SF Mono tabular clocks.
 func (a *app) playbarWaveform(st *scrubState, npCovered *ui.Memo[bool], expanded *ui.Signal[bool]) {
-	st.init()
+	a.watchScrub(st)
 	pl := a.pl
 
 	hovered := ui.NewSignal(false)
 	hoverRatio := ui.NewSignal(float32(-1))
 	hoverX := ui.NewSignal(float32(0))
 	waveW := ui.NewSignal(float32(0))
-
-	durFn := func() float64 {
-		a.ps.dur.Get()
-		return max(pl.Duration().Seconds(), 1)
-	}
-
-	// Keep st.v synced to playback position when not dragging.
-	ui.Watch(func() time.Duration {
-		return a.ps.pos.Get()
-	}, func(pos, _ time.Duration) {
-		if !st.active && !st.held.Peek() {
-			st.v.Set(pos.Seconds())
-		}
-	})
 
 	// Cached deterministic waveform bars so repaints allocate nothing.
 	var cachedSeed string
@@ -759,7 +760,7 @@ func (a *app) playbarWaveform(st *scrubState, npCovered *ui.Memo[bool], expanded
 
 		// Waveform container holding the SliderBase and floating PlaybarPreviewPill.
 		ui.Box().Key("wave-wrap").Style(style.Grow(1), style.Shrink(1), style.MinWidth(48), style.Height(34), style.Justify(style.Center)).Children(func() {
-			s := ui.SliderBase(st.v, 0, durFn).Key("bar-scrub").Style(
+			s := ui.SliderBase(st.v, 0, a.scrubDuration).Key("bar-scrub").Style(
 				style.Width(style.Fill), style.Height(34), style.Cursor(style.CursorPointer),
 			).FocusRing(false).Label(T("Progress"))
 
@@ -783,36 +784,7 @@ func (a *app) playbarWaveform(st *scrubState, npCovered *ui.Memo[bool], expanded
 			s.OnPointerMove(func(x, _ float32) {
 				updateHoverX(x)
 			})
-			s.OnPointer(func(ev ui.PointerEvent) {
-				switch ev.Kind {
-				case ui.PointerPress:
-					if ev.Button == 0 {
-						st.held.Set(true)
-						st.active = true
-						updateHoverX(ev.X)
-					}
-				case ui.PointerMove:
-					if st.active {
-						updateHoverX(ev.X)
-					}
-				case ui.PointerRelease, ui.PointerCancel:
-					if st.held.Peek() {
-						st.held.Set(false)
-					}
-					if st.active {
-						st.active = false
-						dur := pl.Duration().Seconds()
-						pl.Seek(secs(min(st.v.Peek(), max(0, dur-1))))
-					}
-				}
-			})
-			s.OnChange(func() {
-				if !st.active && !st.held.Peek() {
-					dur := pl.Duration().Seconds()
-					pl.Seek(secs(min(st.v.Peek(), max(0, dur-1))))
-				}
-				s.Repaint()
-			})
+			a.bindScrub(st, s, updateHoverX)
 
 			ui.Effect(func() {
 				st.v.Get()

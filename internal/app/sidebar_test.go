@@ -11,7 +11,7 @@ import (
 )
 
 // Top-bar icon tabs navigate between category pages (including Playlists for
-// created and saved playlists), and detail pages show the circular Back button.
+// created and saved playlists), and detail pages show the top-right Close button.
 func TestTopBarNavigationAndPlaylists(t *testing.T) {
 	a := editTestApp()
 	a.playlists["11"] = &music.Playlist{ID: "11", Name: "睡前", Mine: true}
@@ -20,9 +20,9 @@ func TestTopBarNavigationAndPlaylists(t *testing.T) {
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 
-	// Category page shows the floating top navigation bar, not the detail Back button.
-	if _, ok := tt.Find("Back"); ok {
-		t.Fatal("Home should not show the detail Back button")
+	// Category page shows the floating top navigation bar, not the detail Close button.
+	if _, ok := tt.Find("Close"); ok {
+		t.Fatal("Home should not show the detail Close button")
 	}
 	if err := tt.Click("Playlists"); err != nil {
 		t.Fatal(err)
@@ -31,11 +31,38 @@ func TestTopBarNavigationAndPlaylists(t *testing.T) {
 	if a.route.Peek() != (route{page: pagePlaylists, src: "fake"}) {
 		t.Fatalf("opened %+v, want pagePlaylists", a.route.Peek())
 	}
-	if !tt.HasText("My Playlists") || !tt.HasText("Saved Playlists") || !tt.HasText("睡前") || !tt.HasText("飙升榜") {
-		t.Fatalf("playlists page missing expected sections or cards: %q", tt.Texts())
+	// Playlists hides the main top bar, showing the Mine/Saved capsule tabs and top-right Close.
+	if _, ok := tt.Find("Playlists"); ok {
+		t.Error("Playlists page should hide category icon tabs")
 	}
+	plClose, ok := tt.Find("Close")
+	if !ok {
+		t.Fatal("Playlists page should show top-right Close button")
+	}
+	mineTab, ok := tt.Find("Mine")
+	if !ok {
+		t.Fatal("Playlists page should show Mine capsule tab")
+	}
+	if mineTab.Y < plClose.Y+plClose.H {
+		t.Fatalf("Mine tab top=%.1f should sit below Close button bottom=%.1f", mineTab.Y, plClose.Y+plClose.H)
+	}
+	if !tt.HasText("Mine") || !tt.HasText("Saved") || !tt.HasText("睡前") {
+		t.Fatalf("Playlists Mine tab missing expected tabs or cards: %q", tt.Texts())
+	}
+	// Switching to the Saved capsule tab reveals saved playlists.
+	if err := tt.Click("Saved"); err != nil {
+		t.Fatalf("Saved tab click failed: %v", err)
+	}
+	tt.Frame()
+	if !tt.HasText("飙升榜") {
+		t.Fatalf("Playlists Saved tab missing 飙升榜: %q", tt.Texts())
+	}
+	if err := tt.Click("Mine"); err != nil {
+		t.Fatalf("Mine tab click failed: %v", err)
+	}
+	tt.Frame()
 
-	// Clicking a playlist opens its detail page with the circular Back button.
+	// Clicking a playlist opens its detail page with the top-right Close button (and no nested Back).
 	if err := tt.Click("睡前"); err != nil {
 		t.Fatal(err)
 	}
@@ -46,12 +73,126 @@ func TestTopBarNavigationAndPlaylists(t *testing.T) {
 	if _, ok := tt.Find("Playlists"); ok {
 		t.Error("detail page should hide category icon tabs")
 	}
-	if err := tt.Click("Back"); err != nil {
-		t.Fatalf("detail Back button missing: %v", err)
+	if _, ok := tt.Find("Back"); ok {
+		t.Error("single-level detail page should not show the nested Back button")
+	}
+	closeRect, ok := tt.Find("Close")
+	if !ok {
+		t.Fatal("detail Close button missing")
+	}
+	rightGap := 1200 - (closeRect.X + closeRect.W)
+	if closeRect.Y != detailCloseInset || rightGap != detailCloseInset {
+		t.Fatalf("detail Close button top=%v right=%v, want equal %v", closeRect.Y, rightGap, detailCloseInset)
+	}
+	if err := tt.Click("Close"); err != nil {
+		t.Fatalf("detail Close button click failed: %v", err)
 	}
 	tt.Frame()
 	if a.route.Peek() != (route{page: pagePlaylists, src: "fake"}) {
-		t.Fatalf("Back went to %+v, want pagePlaylists", a.route.Peek())
+		t.Fatalf("Close went to %+v, want pagePlaylists", a.route.Peek())
+	}
+	// Clicking Close on Playlists returns to Home.
+	if err := tt.Click("Close"); err != nil {
+		t.Fatalf("Playlists Close button click failed: %v", err)
+	}
+	tt.Frame()
+	if a.route.Peek() != (route{page: pageHome, src: "fake"}) {
+		t.Fatalf("Playlists Close went to %+v, want pageHome", a.route.Peek())
+	}
+}
+
+// Close dismisses nested details to their category, and Escape steps back only when no overlay is open.
+func TestDetailHeaderNestedCloseAndEscape(t *testing.T) {
+	a := newTestApp()
+	tracks := []music.Track{song("t1", "黑蝴蝶", "KEY.L")}
+	a.playlists["11"] = &music.Playlist{ID: "11", Name: "睡前", Tracks: tracks}
+	a.albums["al1"] = &albumData{album: &music.AlbumPage{Album: music.Album{ID: "al1", Name: "黑蝴蝶"}, Tracks: tracks}}
+	tt := ui.NewTester(a.view, 1200, 800)
+
+	playlists := route{page: pagePlaylists, src: "fake"}
+	pl := route{page: pagePlaylist, src: "fake", id: "11"}
+	al := route{page: pageAlbum, src: "fake", id: "al1"}
+	a.open(playlists)
+	a.open(pl)
+	a.open(al)
+	tt.Frame()
+
+	if _, ok := tt.Find("Back"); ok {
+		t.Fatal("nested detail page still shows a second window control")
+	}
+	if _, ok := tt.Find("Close"); !ok {
+		t.Fatal("nested detail page missing Close button")
+	}
+
+	// Escape while Spotlight search is open closes Spotlight instead of leaving the page.
+	a.searchOpen.Set(true)
+	tt.Frame()
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if a.route.Peek() != al {
+		t.Fatalf("Esc with Spotlight open navigated to %+v, want %+v", a.route.Peek(), al)
+	}
+	a.searchOpen.Set(false)
+	tt.Frame()
+
+	// Escape on a detail page with no overlay steps back one level.
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if a.route.Peek() != pl {
+		t.Fatalf("Esc went to %+v, want playlist %+v", a.route.Peek(), pl)
+	}
+	// Re-enter the nested album, then click Close to dismiss straight back to Playlists.
+	a.open(al)
+	tt.Frame()
+	if err := tt.Click("Close"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.route.Peek() != playlists {
+		t.Fatalf("nested Close went to %+v, want %+v", a.route.Peek(), playlists)
+	}
+}
+
+// Liked Songs opens from Home and its Close action stays available when scrolled.
+func TestLikedSongsUsesDetailClose(t *testing.T) {
+	a := newTestApp()
+	var tracks []music.Track
+	for i := range 20 {
+		tracks = append(tracks, song(string(rune('a'+i)), "Song"))
+	}
+	a.likedList = tracks
+	a.likedPaged.loaded = true
+	tt := ui.NewTester(a.view, 1200, 800)
+	if err := tt.Click(T("Liked Songs")); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.route.Peek().page != pageLiked {
+		t.Fatalf("opened %+v, want Liked Songs", a.route.Peek())
+	}
+	before, ok := tt.Find(T("Close"))
+	if !ok {
+		t.Fatal("Liked Songs needs the shared Close control")
+	}
+	if _, ok := tt.Find(T("Search")); ok {
+		t.Fatal("the main navigation overlaps Liked Songs")
+	}
+	camBefore := a.likedCanvasPos.Peek()
+	tt.Scroll(ui.Point{X: 600, Y: 400}, 120, 420)
+	settled(tt)
+	camAfter := a.likedCanvasPos.Peek()
+	if camAfter == camBefore {
+		t.Fatal("Liked Songs infinite canvas did not drift on scroll")
+	}
+	if after, ok := tt.Find(T("Close")); !ok || before != after {
+		t.Fatalf("Close moved or disappeared after scrolling: before %+v, after %+v", before, after)
+	}
+	if err := tt.Click(T("Close")); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if r := a.route.Peek(); r.page != pageHome {
+		t.Fatalf("Close went to %+v, want Home", r)
 	}
 }
 

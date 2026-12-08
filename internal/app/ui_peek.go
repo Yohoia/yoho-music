@@ -303,10 +303,7 @@ func (a *app) peekActionCapsules(tracks []music.Track, extra func()) {
 				ui.Text(T("Play")).Style(s.FontSize(12), s.FontWeight(600), s.SingleLine(true))
 			})
 			play.OnClick(func() {
-				if a.pl.Shuffle() {
-					a.pl.ToggleShuffle()
-				}
-				a.pl.PlayQueue(tracks, firstPlayable(tracks))
+				a.playInOrder(tracks)
 			})
 
 			shuffle := ui.ButtonBase().Key("peek-shuffle-all").Style(

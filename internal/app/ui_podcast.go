@@ -149,65 +149,54 @@ func (a *app) showPage() {
 			a.collectionBackdrop(show.Name, show.ImageURL)
 			ui.ScrollView().Key(a.route.Peek()).TrackScroll(a.pageScroll).Style(
 				style.Grow(1),
-				style.Padding(top+pageGap, 0, bottom+32, 0),
+				style.Padding(collectionTopPad, 0, bottom+32, 0),
 			).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
 				collectionWrap(func() {
-					ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 8, 0)).Children(func() {
-						ui.Box().Style(
-							style.Width(heroCoverSize), style.Height(heroCoverSize), style.Radius(14), style.NoShrink(true),
-							style.BorderWidth(1), style.BorderColor(coverBorderTint),
-							style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 24, Color: p.cardShade}),
-						).Children(func() {
-							a.coverFillFallback(show.ImageURL, show.Name, 600, 14)
-						})
-						ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(func() {
-							ui.Text(T("Podcast")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.muted))
-							ui.Text(show.Name).Style(style.FontSize(28), style.FontWeight(700), style.LetterSpacing(-0.5), style.MaxLines(2), style.LineHeight(1.2))
-							// Who publishes it opens their page, if the source has one.
-							ui.RichText(func() {
-								if show.Publisher != "" {
-									if show.PublisherPage != "" {
-										a.link(show.Publisher, p.muted, p.text, route{page: pageBrowse, id: show.PublisherPage})
-									} else {
-										ui.Text(show.Publisher)
-									}
-									if show.EpisodeCount > 0 {
-										ui.Text(" · ")
-									}
+					a.collectionArtworkHero(T("Podcast"), show.Name, show.ImageURL, 8, func() {
+						// Who publishes it opens their page, if the source has one.
+						ui.RichText(func() {
+							if show.Publisher != "" {
+								if show.PublisherPage != "" {
+									a.link(show.Publisher, p.muted, p.text, route{page: pageBrowse, id: show.PublisherPage})
+								} else {
+									ui.Text(show.Publisher)
 								}
-								if n := show.EpisodeCount; n > 0 {
-									ui.Text(episodeCount(n))
+								if show.EpisodeCount > 0 {
+									ui.Text(" · ")
 								}
-							}).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.muted))
-							if desc := strings.TrimSpace(show.Description); desc != "" {
-								ui.Text(strings.ReplaceAll(desc, "\n", " ")).Style(style.FontSize(12), style.TextColor(p.muted), style.MaxLines(2), style.LineHeight(1.45), style.Margin(2, 0, 0, 0))
 							}
-							ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() {
-								pillButton(iconPlay, T("Play"), p.button, p.onButton).Key("play").Style(style.Padding(0, 24)).OnClick(func() {
-									a.playEpisodes(d)
-								})
-								if a.can("subscribeShow") {
-									pillButtonDyn(
-										func() *ui.SVG {
-											lib.pageRev.Get()
-											if show.Subscribed {
-												return iconCheck
-											}
-											return iconPlus
-										},
-										func() string {
-											lib.pageRev.Get()
-											if show.Subscribed {
-												return T("Subscribed")
-											}
-											return T("Subscribe")
-										},
-										collectionSubtleBtnBg, p.text,
-									).Key("subscribe").OnClick(func() {
-										a.toggleSubscribe(lib, d)
-									})
-								}
+							if n := show.EpisodeCount; n > 0 {
+								ui.Text(episodeCount(n))
+							}
+						}).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.muted))
+						if desc := strings.TrimSpace(show.Description); desc != "" {
+							ui.Text(strings.ReplaceAll(desc, "\n", " ")).Style(style.FontSize(12), style.TextColor(p.muted), style.MaxLines(2), style.LineHeight(1.45), style.Margin(2, 0, 0, 0))
+						}
+						collectionHeroActions(func() {
+							pillButton(iconPlay, T("Play"), p.button, p.onButton).Key("play").Style(style.Padding(0, 24)).OnClick(func() {
+								a.playEpisodes(d)
 							})
+							if a.can("subscribeShow") {
+								pillButtonDyn(
+									func() *ui.SVG {
+										lib.pageRev.Get()
+										if show.Subscribed {
+											return iconCheck
+										}
+										return iconPlus
+									},
+									func() string {
+										lib.pageRev.Get()
+										if show.Subscribed {
+											return T("Subscribed")
+										}
+										return T("Subscribe")
+									},
+									collectionSubtleBtnBg, p.text,
+								).Key("subscribe").OnClick(func() {
+									a.toggleSubscribe(lib, d)
+								})
+							}
 						})
 					})
 					a.section(T("Episodes"))
@@ -398,7 +387,7 @@ func (a *app) showsPage() {
 func (a *app) showCard(show *music.Show) {
 	id := show.ID
 	lib := a.library
-	a.coverCardWith(show.Name, show.ImageURL, iconPodcast, show.Publisher, func() { a.playShow(lib, id) }, func() {
+	a.coverCard(show.Name, show.ImageURL, show.Publisher, func() { a.playShow(lib, id) }, func() {
 		a.open(route{page: pageShow, id: id})
 	}).Key(id)
 }

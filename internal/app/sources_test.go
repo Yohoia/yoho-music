@@ -121,8 +121,8 @@ func TestSwitchSource(t *testing.T) {
 	}
 	a.mine = []music.Playlist{{ID: "10", Name: "My list", Mine: true}}
 	a.playlists["10"] = &music.Playlist{ID: "10", Name: "My list", Mine: true}
-	list := route{page: pagePlaylists, src: "fake"}
-	a.open(list)
+	start := route{page: pageHome, src: "fake"}
+	a.open(start)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 
@@ -149,9 +149,13 @@ func TestSwitchSource(t *testing.T) {
 	tt.Key(0, ui.KeyBack)
 	tt.Key(0, ui.KeyBack)
 	tt.Frame()
-	if a.library != a.libs[0] || a.route.Get() != list || a.settings.Source != "fake" {
+	if a.library != a.libs[0] || a.route.Get() != start || a.settings.Source != "fake" {
 		t.Fatalf("back: active %q on %+v, remembered %q", a.library.id, a.route.Get(), a.settings.Source)
 	}
+	if err := tt.Click("Playlists"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if _, ok := tt.Find("My list"); !ok {
 		t.Error("its playlist didn't come back")
 	}
