@@ -384,7 +384,7 @@ func (a *app) coverCardFull(name, cover, sub string, play, shuffle, open func(),
 				hoverOpacity15,
 			).FocusRing(false)
 			titleBtn.Children(func() {
-				ui.Text(name).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(cardTitleColor), style.SingleLine(true))
+				ui.Text(name).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(cardTitleColor), style.SingleLine(true), style.MinWidth(0))
 			})
 			if open != nil {
 				titleBtn.OnClick(open)
@@ -772,7 +772,7 @@ func (a *app) trackRowsIn(tracks []music.Track, covers, collection bool, header 
 		case 2:
 			footer[it.idx]()
 		}
-	}).Style(
+	}).RowStyle(style.Width(style.Fill)).Style(
 		style.Grow(1),
 		style.Dynamic(func() style.Attr {
 			margin := paperMarginX(sz.Get().Width)

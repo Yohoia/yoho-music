@@ -287,7 +287,7 @@ func (a *app) browseRows(page *music.Browse, pageID string, header func()) {
 		default:
 			a.cardRow(sec, r, it.cols)
 		}
-	}).Style(
+	}).RowStyle(style.Width(style.Fill)).Style(
 		style.Grow(1),
 		style.Dynamic(func() style.Attr {
 			pad := max(float32(12), paperMarginX(sz.Get().Width)-12)

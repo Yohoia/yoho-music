@@ -667,6 +667,17 @@ func (p *Plugin) Info() music.Info {
 	return info
 }
 
+// EnglishName returns the plugin's English name, preferring an English locale
+// override and otherwise falling back to the untranslated manifest name.
+func (p *Plugin) EnglishName() string {
+	for _, lang := range []string{"en", "en-US"} {
+		if s := p.locales[lang][p.manifest.Info.Name]; s != "" {
+			return s
+		}
+	}
+	return p.manifest.Info.Name
+}
+
 // Can reports whether the plugin exports the function. It's known from
 // compiling it, without running anything, so the views can ask at any time.
 func (p *Plugin) Can(what string) bool { return p.exports[what] }

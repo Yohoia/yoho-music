@@ -1,8 +1,11 @@
 package app
 
 import (
+	"fmt"
 	"runtime"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
@@ -66,6 +69,135 @@ func sourceMenuName(lib *library) string {
 		return "Yoho Music"
 	}
 	return lib.name()
+}
+
+// englishSourceNamer is implemented by plugins that can report their
+// untranslated English name regardless of the active UI locale.
+type englishSourceNamer interface {
+	EnglishName() string
+}
+
+var knownEnglishSources = map[string]string{
+	"netease":             "NetEase Cloud Music",
+	"yoho-netease":        "NetEase Cloud Music",
+	"netease-cloud-music": "NetEase Cloud Music",
+	"ncm":                 "NetEase Cloud Music",
+	"qq":                  "QQ Music",
+	"qqmusic":             "QQ Music",
+	"qq-music":            "QQ Music",
+	"yoho-qq":             "QQ Music",
+	"kugou":               "KuGou Music",
+	"yoho-kugou":          "KuGou Music",
+	"kuwo":                "KuWo Music",
+	"yoho-kuwo":           "KuWo Music",
+	"bilibili":            "Bilibili",
+	"bili":                "Bilibili",
+	"yoho-bilibili":       "Bilibili",
+	"migu":                "Migu Music",
+	"yoho-migu":           "Migu Music",
+	"apple":               "Apple Music",
+	"apple-music":         "Apple Music",
+	"yoho-apple":          "Apple Music",
+	"spotify":             "Spotify",
+	"yoho-spotify":        "Spotify",
+	"youtube":             "YouTube Music",
+	"youtube-music":       "YouTube Music",
+	"ytmusic":             "YouTube Music",
+	"yoho-youtube":        "YouTube Music",
+	"tidal":               "TIDAL",
+	"yoho-tidal":          "TIDAL",
+	"qobuz":               "Qobuz",
+	"yoho-qobuz":          "Qobuz",
+	"soundcloud":          "SoundCloud",
+	"yoho-soundcloud":     "SoundCloud",
+	"navidrome":           "Navidrome",
+	"yoho-navidrome":      "Navidrome",
+	"subsonic":            "Subsonic",
+	"yoho-subsonic":       "Subsonic",
+	"jellyfin":            "Jellyfin",
+	"yoho-jellyfin":       "Jellyfin",
+	"plex":                "Plex",
+	"yoho-plex":           "Plex",
+	"douban":              "Douban FM",
+	"xiami":               "Xiami Music",
+}
+
+func isLatinSourceName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, r := range name {
+		if r > unicode.MaxASCII && !unicode.Is(unicode.Latin, r) && !unicode.IsPunct(r) && !unicode.IsSpace(r) {
+			return false
+		}
+	}
+	return true
+}
+
+func humanizeSourceID(id string) string {
+	s := strings.TrimSpace(id)
+	s = strings.TrimPrefix(s, "yoho-")
+	s = strings.TrimPrefix(s, "plugin-")
+	parts := strings.FieldsFunc(s, func(r rune) bool {
+		return r == '-' || r == '_' || r == '.' || unicode.IsSpace(r)
+	})
+	for i, part := range parts {
+		if part == "" {
+			continue
+		}
+		runes := []rune(part)
+		runes[0] = unicode.ToUpper(runes[0])
+		parts[i] = string(runes)
+	}
+	return strings.Join(parts, " ")
+}
+
+// headerSourceName returns an English source name for the top-left masthead
+// subtitle so the brand header stays cleanly English in every UI locale.
+func headerSourceName(lib *library) string {
+	if lib == nil {
+		return ""
+	}
+	if lib.id == local.ID {
+		return "Local Music"
+	}
+	raw := ""
+	if en, ok := lib.src.(englishSourceNamer); ok {
+		raw = strings.TrimSpace(en.EnglishName())
+	}
+	if raw == "" {
+		raw = strings.TrimSpace(lib.src.Info().Name)
+	}
+	if mapped, ok := knownEnglishSources[strings.ToLower(lib.id)]; ok {
+		return mapped
+	}
+	if alias := i18n.EnglishSourceAlias(raw); alias != "" {
+		return alias
+	}
+	if isLatinSourceName(raw) {
+		return raw
+	}
+	if humanized := humanizeSourceID(lib.id); humanized != "" {
+		return humanized
+	}
+	return raw
+}
+
+func (a *app) headerSourceSubtitle(lib *library) string {
+	name := headerSourceName(lib)
+	if name == "" {
+		return ""
+	}
+	if lib != nil && lib.id == local.ID && a.local != nil {
+		if count := a.local.TrackCount(); count > 0 {
+			unit := "songs"
+			if count == 1 {
+				unit = "song"
+			}
+			return fmt.Sprintf("%s · %d %s", name, count, unit)
+		}
+	}
+	return name
 }
 
 func (a *app) view() {
@@ -532,11 +664,9 @@ func (a *app) subNavBar() {
 			s.Gap(12),
 			s.Padding(2, 0, 8, 0),
 		).Children(func() {
-			// Left: script Wordmark + library subtitle.
+			// Left: script Wordmark + English source subtitle.
 			ui.Row().Style(s.Align(s.Baseline), s.Gap(10), s.Shrink(1), s.MinWidth(0)).Children(func() {
-				ui.Text(func() string {
-					return sourceMenuName(a.libSig.Get())
-				}).Style(
+				ui.Text("Yoho Music").Style(
 					s.Font(wordmarkFont()),
 					s.FontSize(24),
 					s.FontWeight(400),
@@ -548,14 +678,9 @@ func (a *app) subNavBar() {
 					a.localRev.Get()
 					a.settingsRev.Get()
 					lib := a.libSig.Get()
-					if lib == nil || lib.id != local.ID {
+					sub := a.headerSourceSubtitle(lib)
+					if sub == "" {
 						return
-					}
-					sub := T("Local Music")
-					if a.local != nil {
-						if count := a.local.TrackCount(); count > 0 {
-							sub += " · " + i18n.Songs(count)
-						}
 					}
 					ui.Text(sub).Style(s.FontSize(12), s.FontWeight(400), s.TextColor(p.muted), s.SingleLine(true))
 				})

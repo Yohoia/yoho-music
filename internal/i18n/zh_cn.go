@@ -1,5 +1,7 @@
 package i18n
 
+import "strings"
+
 // zhCN is the app's text in Simplified Chinese, by its English.
 var zhCN = map[string]string{
 	"%.1f GB used":                 "已用 %.1f GB",
@@ -163,7 +165,6 @@ var zhCN = map[string]string{
 	"Liked Songs":                                                                     "我喜欢的音乐",
 	"Loading…":                                                                        "正在加载…",
 	"Local Files":                                                                     "本地文件",
-	"Local Music":                                                                     "本地音乐",
 	"Looking for music…":                                                              "正在查找音乐…",
 	"Lossless":                                                                        "无损",
 	"Lyrics":                                                                          "歌词",
@@ -427,4 +428,34 @@ var zhCN = map[string]string{
 	"Update %s":           "更新 %s",
 	"Update":              "更新",
 	"Removing…":           "正在移除…",
+}
+
+// zhSourceAliases maps Chinese music-source display names to their English
+// equivalents for the English brand masthead.
+var zhSourceAliases = []struct {
+	contains string
+	english  string
+}{
+	{"网易云", "NetEase Cloud Music"},
+	{"QQ音乐", "QQ Music"},
+	{"QQ 音乐", "QQ Music"},
+	{"酷狗", "KuGou Music"},
+	{"酷我", "KuWo Music"},
+	{"哔哩哔哩", "Bilibili"},
+	{"B站", "Bilibili"},
+	{"咪咕", "Migu Music"},
+	{"苹果音乐", "Apple Music"},
+	{"豆瓣", "Douban FM"},
+	{"虾米", "Xiami Music"},
+}
+
+// EnglishSourceAlias returns the English brand name for a localized Chinese
+// source name, or empty string if unrecognized.
+func EnglishSourceAlias(name string) string {
+	for _, a := range zhSourceAliases {
+		if strings.Contains(name, a.contains) {
+			return a.english
+		}
+	}
+	return ""
 }
