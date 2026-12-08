@@ -56,22 +56,31 @@ func framesTracks(a *app) []music.Track {
 	return tracks
 }
 
-// With MM_FRAMES set, saves a playlist's page.
+// With MM_FRAMES set, saves a playlist's page in both light and dark appearances.
 func TestPlaylistFrame(t *testing.T) {
 	dir := framesDir(t)
-	a := newTestApp()
-	a.account = &music.Account{ID: "1", Name: "Alex"}
-	tracks := framesTracks(a)
-	a.mine = []music.Playlist{
-		{ID: "10", Name: "Evening Walks", ImageURL: "cover:0", Mine: true},
-		{ID: "11", Name: "Focus", ImageURL: "cover:1", Mine: true},
+	for _, tc := range []struct {
+		dark bool
+		file string
+	}{
+		{false, "playlist.png"},
+		{true, "playlist-dark.png"},
+	} {
+		a := newTestApp()
+		a.account = &music.Account{ID: "1", Name: "Alex"}
+		tracks := framesTracks(a)
+		a.mine = []music.Playlist{
+			{ID: "10", Name: "Evening Walks", ImageURL: "cover:0", Mine: true},
+			{ID: "11", Name: "Focus", ImageURL: "cover:1", Mine: true},
+		}
+		a.saved = []music.Playlist{{ID: "20", Name: "Staff Picks", ImageURL: "cover:2", Saved: true}}
+		a.playlists["10"] = &music.Playlist{ID: "10", Name: "Evening Walks", Owner: "Alex", Description: "For the long way home.", ImageURL: "cover:0", Mine: true, Tracks: tracks}
+		a.route.Set(route{page: pagePlaylist, src: "fake", id: "10"})
+		tt := ui.NewTester(a.view, 1180, 780)
+		tt.SetDark(tc.dark)
+		settled(tt)
+		saveFrame(t, dir, tc.file, tt.Image())
 	}
-	a.saved = []music.Playlist{{ID: "20", Name: "Staff Picks", ImageURL: "cover:2", Saved: true}}
-	a.playlists["10"] = &music.Playlist{ID: "10", Name: "Evening Walks", Owner: "Alex", Description: "For the long way home.", ImageURL: "cover:0", Mine: true, Tracks: tracks}
-	a.route.Set(route{page: pagePlaylist, src: "fake", id: "10"})
-	tt := ui.NewTester(a.view, 1180, 780)
-	settled(tt)
-	saveFrame(t, dir, "playlist.png", tt.Image())
 }
 
 // With MM_FRAMES set, saves Now Playing with lyrics following a song.

@@ -139,6 +139,22 @@ var (
 		style.RGBA(255, 255, 255, 0.78),
 		style.RGBA(255, 255, 255, 0.16),
 	)
+	collectionBackBg = style.LightDark(
+		style.RGBA(255, 255, 255, 0.72),
+		style.RGBA(36, 36, 40, 0.68),
+	)
+	collectionBackHover = style.LightDark(
+		style.RGBA(255, 255, 255, 0.88),
+		style.RGBA(52, 52, 58, 0.82),
+	)
+	collectionBackBorder = style.LightDark(
+		style.RGBA(9, 9, 11, 0.08),
+		style.RGBA(255, 255, 255, 0.14),
+	)
+	collectionBackInk = style.LightDark(
+		style.Hex("#27272a"),
+		style.Hex("#e4e4e7"),
+	)
 	cardTitleColor = style.LightDark(
 		style.Hex("#191919"),
 		darkPalette.text,

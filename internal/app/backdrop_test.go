@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"yoho-music/internal/music"
 	"yoho-music/internal/player"
 )
 
@@ -78,4 +79,60 @@ func TestBackdropDriftFrames(t *testing.T) {
 		draw.Draw(out, image.Rect(0, i*h, r.Bounds().Dx(), (i+1)*h), r, image.Point{}, draw.Src)
 	}
 	saveFrame(t, dir, "drift.png", out)
+}
+
+// Collection detail pages let their blurred cover backdrop reach y=0 without
+// the paper header fade bleaching the top 64pt strip white: headerBackdrop used
+// to paint headerFadeGradient (0.88->0.74->0 paper) over collectionBackdrop.
+func TestCollectionBackdropReachesTopEdge(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		a := newTestApp()
+		giveCover(a, "cover:green", coverImage(style.RGB(20, 210, 115), style.RGB(45, 225, 140)))
+		var tracks []music.Track
+		for i := range 20 {
+			tracks = append(tracks, song(string(rune('a'+i)), "Song"))
+		}
+		a.playlists["10"] = &music.Playlist{
+			ID: "10", Name: "New Songs", ImageURL: "cover:green", Tracks: tracks,
+		}
+		a.route.Set(route{page: pagePlaylist, src: "fake", id: "10"})
+		tt := ui.NewTester(a.view, 1180, 780)
+		tt.SetDark(dark)
+		settled(tt)
+
+		checkTopMatchesBelow := func(stage string) {
+			t.Helper()
+			img := tt.Image()
+			scale := float32(img.Bounds().Dx()) / 1180
+			// Sample horizontally at x=760 (clear of traffic lights, back button, and cover).
+			x := int(760 * scale)
+			topY := int(16 * scale)
+			belowY := int((detailHeaderHeight + 16) * scale)
+			tr, tg, tb, _ := img.At(x, topY).RGBA()
+			br, bg, bb, _ := img.At(x, belowY).RGBA()
+			diff := func(u, v uint32) int {
+				d := int(u>>8) - int(v>>8)
+				if d < 0 {
+					return -d
+				}
+				return d
+			}
+			// Before the fix, headerFadeGradient bleached topY ~30-50 levels closer
+			// to pure white/paper than belowY; without it, both follow the smooth veil.
+			if dr, dg, db := diff(tr, br), diff(tg, bg), diff(tb, bb); dr > 12 || dg > 12 || db > 12 {
+				t.Fatalf("dark=%v %s: top header pixel rgb(%d,%d,%d) diverges from backdrop below rgb(%d,%d,%d)",
+					dark, stage, tr>>8, tg>>8, tb>>8, br>>8, bg>>8, bb>>8)
+			}
+		}
+
+		checkTopMatchesBelow("at-rest")
+
+		// Scrolling activates the pure progressive blur without reintroducing a white strip.
+		tt.Scroll(ui.Point{X: 760, Y: 400}, 0, 240)
+		settled(tt)
+		if !a.underTop.Peek() {
+			t.Fatalf("dark=%v: expected underTop after scrolling playlist", dark)
+		}
+		checkTopMatchesBelow("scrolled")
+	}
 }

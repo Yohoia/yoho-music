@@ -469,3 +469,30 @@ func TestTrimCacheBoundsSize(t *testing.T) {
 		t.Error("active key was evicted")
 	}
 }
+
+// A collection detail page with a blurred cover backdrop asks for no frames
+// once settled, both at the top and after scrolling activates the header blur.
+func TestCollectionDetailFrameBudget(t *testing.T) {
+	a := newTestApp()
+	giveCover(a, "cover:green", coverImage(mygostyle.RGB(20, 210, 115), mygostyle.RGB(45, 225, 140)))
+	var tracks []music.Track
+	for i := range 20 {
+		tracks = append(tracks, song(string(rune('a'+i)), "Song"))
+	}
+	a.playlists["10"] = &music.Playlist{
+		ID: "10", Name: "New Songs", ImageURL: "cover:green", Tracks: tracks,
+	}
+	a.route.Set(route{page: pagePlaylist, src: "fake", id: "10"})
+	tt := ui.NewTester(a.view, 1180, 780)
+	settled(tt)
+	tt.Advance(time.Second)
+	if tt.FrameRequested() {
+		t.Error("collection detail page asks for frames while idle at top")
+	}
+	tt.Scroll(ui.Point{X: 760, Y: 400}, 0, 240)
+	settled(tt)
+	tt.Advance(time.Second)
+	if tt.FrameRequested() {
+		t.Error("collection detail page asks for frames while idle after scrolling")
+	}
+}

@@ -596,23 +596,42 @@ func edgeShown(under func() bool) *ui.Animated {
 	}, ui.Animation{Duration: 180 * time.Millisecond})
 }
 
-// headerBackdrop paints the progressive frosted glass blur and fading paper tint
-// behind the floating top navigation or detail back button.
-func headerBackdrop(height func() float32) {
+// headerBackdrop paints the progressive frosted glass blur and, on paper pages,
+// a fading paper tint behind the floating top navigation or detail back button.
+// Collection pages carry a full-bleed cover backdrop straight to y=0, so they
+// omit the paper fade and only bring in a light pure blur while scrolled.
+func (a *app) headerBackdrop(height func() float32, isCol *ui.Memo[bool]) {
+	colBlurOp := edgeShown(func() bool {
+		return isCol.Get() && a.underTop.Get()
+	})
+	showColBlur := ui.NewMemo(func() bool {
+		return isCol.Get() && colBlurOp.Get() > 0.01
+	})
 	ui.Box().Key("header-backdrop").Style(
 		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
 		s.Height(height),
 	).PassThrough(true).Children(func() {
-		ui.Box().Style(
-			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
-		).PassThrough(true).Material(glass.Blur{
-			Radius: 20,
-			Mask:   headerBlurMask,
+		ui.Show(func() bool { return !isCol.Get() }, func() {
+			ui.Box().Style(
+				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+			).PassThrough(true).Material(glass.Blur{
+				Radius: 20,
+				Mask:   headerBlurMask,
+			})
+			ui.Box().Style(
+				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+				ui.GradientFill(headerFadeGradient),
+			).PassThrough(true)
 		})
-		ui.Box().Style(
-			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
-			ui.GradientFill(headerFadeGradient),
-		).PassThrough(true)
+		ui.Show(showColBlur, func() {
+			ui.Box().Style(
+				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+				ui.LiveOpacity(colBlurOp),
+			).PassThrough(true).Material(glass.Blur{
+				Radius: 14,
+				Mask:   headerBlurMask,
+			})
+		})
 	})
 }
 
@@ -621,20 +640,21 @@ func headerBackdrop(height func() float32) {
 // detail pages show the compact 64pt bar with a 32pt circular bordered Back button.
 func (a *app) floatingHeader() {
 	hasNav := ui.NewMemo(a.hasSubNav)
+	isCol := ui.NewMemo(func() bool { return isCollectionRoute(a.route.Get().page) })
 	ui.Box().Key("floating-header").Style(
 		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
 	).PassThrough(true).Children(func() {
-		headerBackdrop(func() float32 {
+		a.headerBackdrop(func() float32 {
 			if hasNav.Get() {
 				return categoryHeaderHeight
 			}
 			return detailHeaderHeight
-		})
+		}, isCol)
 		ui.Show(hasNav, func() {
 			a.categoryHeader()
 		})
 		ui.Show(func() bool { return !hasNav.Get() }, func() {
-			a.detailHeader()
+			a.detailHeader(isCol)
 		})
 	})
 }
@@ -798,12 +818,11 @@ func isCollectionRoute(p pageKind) bool {
 	return false
 }
 
-func (a *app) detailHeader() {
+func (a *app) detailHeader(isCol *ui.Memo[bool]) {
 	c := ui.Current()
 	sz := c.Size()
 	tb := c.TitleBar()
 	p := a.pal
-	isCol := ui.NewMemo(func() bool { return isCollectionRoute(a.route.Get().page) })
 	ui.Column().Style(
 		s.AlignSelf(s.Center),
 		s.Dynamic(func() s.Attr {
@@ -839,13 +858,30 @@ func (a *app) detailHeader() {
 			back := ui.ButtonBase().Key("back").Style(
 				s.Width(detailBackSize), s.Height(detailBackSize), s.Radius(detailBackSize/2),
 				s.Align(s.Center), s.Justify(s.Center),
-				s.Background(p.sidebar),
-				s.BorderWidth(1), s.BorderColor(p.barLine),
-				s.Hover(s.Background(p.hover)),
+				s.BorderWidth(1),
+				s.Dynamic(func() s.Attr {
+					if isCol.Get() {
+						return s.Of(
+							s.Background(collectionBackBg),
+							s.BorderColor(collectionBackBorder),
+							s.Hover(s.Background(collectionBackHover)),
+						)
+					}
+					return s.Of(
+						s.Background(p.sidebar),
+						s.BorderColor(p.barLine),
+						s.Hover(s.Background(p.hover)),
+					)
+				}),
 				iconButtonFeedback(headerBtnTransition, 0.94),
 			).FocusRing(false).Label(T("Back")).Tooltip(T("Back"))
 			back.Children(func() {
-				buttonGlyph(back, iconBack, 14, s.TextColor(p.muted))
+				buttonGlyph(back, iconBack, 14, s.TextColor(func() s.Color {
+					if isCol.Get() {
+						return collectionBackInk
+					}
+					return p.muted
+				}))
 			})
 			back.OnClick(a.detailBack)
 		})
