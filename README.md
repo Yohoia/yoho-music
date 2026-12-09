@@ -12,10 +12,10 @@
 </p>
 
 <p align="center">
-  <img src="./assets/readme/showcase.png" width="100%" alt="Four real Yoho Music views rendered by the native MyGo engine: Library and Playlists, Now Playing word-by-word lyric stage, Retro Vinyl turntable player, and Retro Cassette deck player.">
+  <img src="./assets/readme/showcase.png" width="100%" alt="Six real Yoho Music views rendered by the native MyGo engine: Home Discovery Stage with Radio deck and aurora reveal, Playlists 3D Coverflow, Liked Songs Infinite Canvas with floating frosted Playbar, Now Playing word-by-word lyric stage, Retro Vinyl turntable player, and Retro Cassette deck player.">
 </p>
 
-**Yoho Music** is a native desktop music player written in **Go 1.27** with **[MyGo](https://github.com/egoist/mygo)** (`v1.0.0-beta.4`) — **no WebView, no Electron**. It plays your local audio library out of the box with embedded tags, artwork, and `.lrc` lyrics, stays completely idle when nothing moves, and extends to any music service through zero-build JavaScript or TypeScript plugins.
+**Yoho Music** is a native desktop music player written in **Go 1.27** with **[MyGo](https://github.com/egoist/mygo)** (`v1.0.0-beta.4`) — **no WebView, no Electron**. Built around a sidebarless floating shell, native spring motion, interactive cover stages, and an auto-hiding frosted waveform Playbar, it plays your local audio library out of the box with embedded tags, artwork, and `.lrc` lyrics, stays completely idle when nothing moves, and extends to any music service through zero-build JavaScript or TypeScript plugins.
 
 ---
 
@@ -42,16 +42,17 @@ go test ./internal/...
 
 <a id="features"></a>
 <p align="center">
-  <img src="./assets/readme/section-features.svg" width="100%" alt="01 Built for Native Listening — local formats, lyric stage, macOS notch player, and on-device podcast captions.">
+  <img src="./assets/readme/section-features.svg" width="100%" alt="01 Built for Native Listening — floating shell, interactive cover stages, lyric stage, macOS notch, and on-device podcast captions.">
 </p>
 
 | Area | What Yoho Music includes |
 | --- | --- |
-| **Local Library** | Plays **MP3**, **FLAC**, **Ogg Vorbis**, **WAV**, and **ALAC / FLAC / AAC** in `.m4a` and `.aac` with tags, embedded/folder covers, and sidecar `.lrc` lyrics. |
-| **Library & Discovery** | Playlists, liked songs, instant search, albums, artists, and source switching between local folders and installed plugins. |
-| **Now Playing** | Word-by-word synced lyric stage with multiple styles, full-screen cover wall, **Retro Vinyl** and **Retro Cassette** player styles, queue, shuffle, and repeat. |
-| **Desktop Integration** | **macOS Notch** mini player (expands on hover), system tray controls, hardware media keys, light/dark/system themes, and full session restore on relaunch. |
-| **Audio Engine** | On-disk audio cache for streamed tracks, smooth crossfades on pause and seek, and loudness normalization across tracks. |
+| **Floating Native Shell** | Sidebarless achromatic paper &amp; dark UI with a frosted top-bar masthead, **Kubai Line** icons with native spring motion, **Spotlight Search** (`⌘K`), **Peek** preview drawer, source switcher, and unified close controls. |
+| **Discovery &amp; Cover Stages** | Home **Personal Radio** swipe card stack, expandable **Bento Deck**, strip-to-square **Playlist Showcase**, **3D Coverflow** Playlists (`Mine` / `Saved`), and an **Infinite Canvas** Liked Songs cover wall with momentum pan/wheel, click-to-preview, and **Spin Wall**. |
+| **Floating Liquid Playbar** | Hidden at launch and auto-hides after 30s of paused inactivity; hovering the bottom edge reveals a pastel aurora mist and cascading upward chevrons that morph smoothly into a frosted dark waveform scrubber and collapsible compact capsule. |
+| **Now Playing &amp; Retro Decks** | Word-by-word synced lyric stage with dynamic cover backdrops, full-screen cover wall, **Retro Vinyl** turntable and **Retro Cassette** deck styles, queue, shuffle, and repeat. |
+| **Local Library &amp; Audio Engine** | Plays **MP3**, **FLAC**, **Ogg Vorbis**, **WAV**, and **ALAC / FLAC / AAC** in `.m4a` and `.aac` with embedded tags, artwork, and sidecar `.lrc` lyrics, plus on-disk stream cache, pause/seek crossfades, and loudness normalization. |
+| **Desktop Integration** | **macOS Notch** mini player (expands on hover), system tray controls, hardware media keys, achromatic **Settings** window, light/dark/system themes, and full session restore on relaunch. |
 | **On-Device Captions** | Real-time podcast transcription running locally via [`sherpa-onnx`](https://github.com/k2-fsa/sherpa-onnx) and **Qwen3-ASR** — audio never leaves your machine. |
 | **Languages** | Built-in **English** and **Simplified Chinese (简体中文)** UI, with first-class localization support for plugins. |
 
@@ -62,9 +63,9 @@ go test ./internal/...
   <img src="./assets/readme/section-plugins.svg" width="100%" alt="02 Extensible Plugin System — one folder, plugin.json, and JS/TS with zero build step and scoped permissions.">
 </p>
 
-A plugin is just a folder inside Yoho Music's `plugins` directory (**Plugins > + > Show Plugins Folder**) containing a `plugin.json` manifest and a single JavaScript or TypeScript entry file. There is **nothing to build**, the same plugin runs across macOS, Windows, and Linux inside the embedded MoeJS runtime, and every host network domain or external binary must be explicitly declared.
+A plugin is just a folder inside Yoho Music's `plugins` directory (**Plugins > + Install > Show Plugins Folder**) containing a `plugin.json` manifest and a single JavaScript or TypeScript entry file. There is **nothing to build**, the same plugin runs across macOS, Windows, and Linux inside the embedded MoeJS runtime, and every host network domain or external binary must be explicitly declared.
 
-- **Install from GitHub:** Browse community plugins tagged with the `yoho-music-plugin` topic directly in the sidebar, install by `owner/repo` or URL, or link with `yoho-music://install-plugin?repo=owner/repo` (`yoho-music-dev://` during `mygo dev`).
+- **Community Plugin Market &amp; GitHub Install:** Browse curated plugins in the 2-column **Plugins** market (backed by the official plugin registry and the `yoho-music-plugin` GitHub topic), inspect details and updates in-app, install by `owner/repo` or URL, or link with `yoho-music://install-plugin?repo=owner/repo` (`yoho-music-dev://` during `mygo dev`).
 - **Start from a working reference:** Copy [`examples/demo-plugin`](examples/demo-plugin) — it implements every plugin capability with sample data.
 
 ### Minimal Plugin Example
@@ -160,7 +161,7 @@ Export only the functions your source supports — each takes one parameter obje
 - **`Browse` pages:** `{title, subtitle, imageUrl, description, sections}`. Sections can hold `tracks`, `albums`, `artists`, `playlists`, `shows`, `stations`, `links` (`{title, subtitle, imageUrl, page}`), `morePage`, and `empty`. The first `tracks` section on Home leads as the daily picks card (`pageTitle` overrides its header). A show's `publisherPage` opens its publisher's `browse` page.
 - **Responsive `imageUrl`:** Use `{size}` (or `%7Bsize%7D`), e.g. `https://img.example.com/cover.jpg?param={size}y{size}`. Yoho Music substitutes the rendered pixel width (`40` in rows, `600` in Now Playing). Requires `minAppVersion: "0.1.20"`. Otherwise return ~800px covers.
 - **Playlists:** `mine: true` lists under **My Playlists**; `mine: true` + `fixed: true` marks source-managed playlists (read-only).
-- **`navigation`:** Ordered sidebar entries using `page` (custom `browse` page) or `builtin` (`home`, `liked`, `savedAlbums`, `stations`, `shows`). Up to four stations render as a single switcher card; more render as a grid.
+- **`navigation`:** Ordered top-bar navigation entries using `page` (custom `browse` page) or `builtin` (`home`, `liked`, `savedAlbums`, `stations`, `shows`). Up to four stations render as the lead swipe deck on Home; more render as a grid.
 - **`icon` &amp; `minAppVersion`:** Square PNG/JPEG/WebP ≥ 120px in the plugin folder (falls back to GitHub owner avatar or initial). `minAppVersion` blocks installs on older app versions (≥ `0.1.8`).
 - **Playback modes &amp; error codes:** `"playback": "stream"` streams via `stream()`; `"playback": "remote"` delegates playback to `remote*` exports. Throw an `Error` with `.code` set to `signIn`, `setup`, `unavailable`, or `unsupported` to trigger native prompts.
 
@@ -273,7 +274,7 @@ yoho-music/
 ├── main.go                    # Application entry point
 ├── mygo.config.ts             # App metadata, URL schemes, update key & macOS/Linux config
 ├── internal/
-│   ├── app/                   # Native MyGo UI (library, Now Playing, retro players, notch, tray)
+│   ├── app/                   # Native MyGo UI (floating shell, cover stages, Playbar, Now Playing, retro decks, notch, tray)
 │   ├── local/                 # Local audio scanner, tag/cover reader, format detection
 │   ├── music/                 # Shared domain types & HTTP artwork/audio helpers
 │   ├── player/                # Decoders (MP3/FLAC/Ogg/WAV/M4A/AAC), cache, fades & remote control

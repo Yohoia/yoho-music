@@ -65,19 +65,19 @@
 
     <g transform="translate(24 120)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="18" fill="#DDD6D1">
       <circle cx="6" cy="-6" r="4" fill="#FF524D"/>
-      <text x="22" y="0">Library, Search &amp; Playlists</text>
+      <text x="22" y="0">Floating Shell, Spotlight &amp; Peek</text>
 
       <circle cx="6" cy="34" r="4" fill="#FF524D"/>
-      <text x="22" y="40">Now Playing Stage &amp; Cover Wall</text>
+      <text x="22" y="40">Coverflow, Infinite Wall &amp; Playbar</text>
 
       <circle cx="6" cy="74" r="4" fill="#FF524D"/>
-      <text x="22" y="80">Retro Vinyl &amp; Cassette Decks</text>
+      <text x="22" y="80">Lyric Stage, Vinyl &amp; Cassette</text>
 
       <circle cx="6" cy="114" r="4" fill="#FF524D"/>
       <text x="22" y="120">macOS Notch, Tray &amp; Media Keys</text>
 
       <circle cx="6" cy="154" r="4" fill="#FF524D"/>
-      <text x="22" y="160">Session Restore · EN / 简体中文</text>
+      <text x="22" y="160">Plugin Market · EN / 简体中文</text>
     </g>
   </g>
 

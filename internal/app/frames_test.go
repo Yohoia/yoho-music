@@ -309,3 +309,135 @@ func TestRetroPlayerFrames(t *testing.T) {
 		}
 	}
 }
+
+// With MM_FRAMES set, saves cohesive 1180x780 English frames for the README showcase.
+func TestReadmeShowcaseFrames(t *testing.T) {
+	dir := framesDir(t)
+
+	// 1. Home Discovery Stage (Light): Radio swipe stack + paired Bento deck + bottom aurora mist & chevrons.
+	{
+		a := newTestApp()
+		fake(a).info.Name = "Cloud Music"
+		a.account = &music.Account{ID: "1", Name: "Alex"}
+		giveCover(a, "cover:home-0", coverImage(s.RGB(62, 68, 84), s.RGB(156, 162, 174)))
+		giveCover(a, "cover:home-1", coverImage(s.RGB(214, 128, 176), s.RGB(94, 86, 178)))
+		giveCover(a, "cover:home-2", coverImage(s.RGB(18, 42, 96), s.RGB(68, 146, 212)))
+		a.home = &music.Browse{Sections: []music.Section{
+			{
+				Title: "My Music",
+				Links: []music.Link{
+					{Title: "Last Week", Subtitle: "Top listening chart", Page: "week"},
+					{Title: "All Time", Subtitle: "Most played tracks", Page: "all"},
+				},
+			},
+			{
+				Title: "Made For You",
+				Links: []music.Link{
+					{Title: "Daily Mix", Subtitle: "Refreshed every morning", ImageURL: "cover:home-0", Page: "daily"},
+					{Title: "Personal Radar", Subtitle: "Tailored to your taste", ImageURL: "cover:home-1", Page: "radar"},
+					{Title: "Curated Picks", Subtitle: "Handpicked collections", ImageURL: "cover:home-2", Page: "personalized"},
+				},
+			},
+			{
+				Title: "Personal Radio",
+				Stations: []music.Station{
+					{ID: "roam", Name: "Personal Radio", Description: "Endless mixes tuned to your listening mood"},
+					{ID: "familiar", Name: "Familiar", Description: "Return to melodies you already love"},
+					{ID: "discover", Name: "New Finds", Description: "Explore artists you haven't heard yet"},
+				},
+			},
+		}}
+		a.route.Set(route{page: pageHome, src: "fake"})
+		a.pl.Cue(framesTracks(a))
+		tt := ui.NewTester(a.view, 1180, 780)
+		tt.SetDark(false)
+		settled(tt)
+		tt.MoveTo(ui.Point{X: 590, Y: 756})
+		for range 20 {
+			tt.Advance(20 * time.Millisecond)
+		}
+		tt.Frame()
+		saveFrame(t, dir, "showcase-home.png", tt.Image())
+	}
+
+	// 2. Playlists 3D Perspective Coverflow (Dark).
+	{
+		a := newTestApp()
+		fake(a).info.Name = "Cloud Music"
+		a.account = &music.Account{ID: "1", Name: "Alex"}
+		palettes := [][2]s.Color{
+			{s.RGB(35, 58, 128), s.RGB(215, 92, 138)},
+			{s.RGB(186, 132, 232), s.RGB(246, 186, 162)},
+			{s.RGB(44, 186, 178), s.RGB(152, 92, 230)},
+			{s.RGB(36, 146, 210), s.RGB(242, 162, 74)},
+			{s.RGB(22, 42, 82), s.RGB(82, 152, 212)},
+			{s.RGB(118, 52, 62), s.RGB(28, 28, 36)},
+		}
+		names := []string{"Evening Walks", "Late Night Drive", "Acoustic Sessions", "Focus Flow", "Northern Trails", "Weekend Coffee"}
+		counts := []int{48, 32, 24, 65, 19, 41}
+		for i, name := range names {
+			url := fmt.Sprintf("cover:sc-pl-%d", i)
+			giveCover(a, url, coverImage(palettes[i][0], palettes[i][1]))
+			a.mine = append(a.mine, music.Playlist{ID: fmt.Sprintf("m%d", i), Name: name, ImageURL: url, TrackCount: counts[i], Owner: "Alex", Mine: true})
+		}
+		for i := range 3 {
+			url := fmt.Sprintf("cover:sc-pl-%d", (i+2)%len(palettes))
+			a.saved = append(a.saved, music.Playlist{ID: fmt.Sprintf("s%d", i), Name: fmt.Sprintf("Staff Picks %d", i+1), ImageURL: url, TrackCount: 30 + i*8, Owner: "Cloud Music", Saved: true})
+		}
+		a.route.Set(route{page: pagePlaylists, src: "fake"})
+		tt := ui.NewTester(a.view, 1180, 780)
+		tt.SetDark(true)
+		settled(tt)
+		saveFrame(t, dir, "showcase-playlists.png", tt.Image())
+	}
+
+	// 3. Liked Songs Infinite Canvas (Light) with Spin Wall dock & floating frosted waveform Playbar.
+	{
+		a := newTestApp()
+		fake(a).info.Name = "Cloud Music"
+		a.account = &music.Account{ID: "1", Name: "Alex"}
+		palettePairs := [][2]s.Color{
+			{s.RGB(218, 66, 98), s.RGB(62, 18, 44)},
+			{s.RGB(52, 138, 224), s.RGB(18, 36, 86)},
+			{s.RGB(238, 152, 62), s.RGB(88, 34, 18)},
+			{s.RGB(132, 82, 222), s.RGB(32, 18, 68)},
+			{s.RGB(44, 178, 146), s.RGB(16, 54, 52)},
+			{s.RGB(214, 192, 118), s.RGB(72, 54, 28)},
+			{s.RGB(194, 58, 164), s.RGB(44, 18, 62)},
+			{s.RGB(92, 108, 134), s.RGB(24, 28, 38)},
+			{s.RGB(232, 88, 56), s.RGB(66, 22, 20)},
+			{s.RGB(68, 168, 208), s.RGB(20, 48, 72)},
+		}
+		titles := []string{
+			"Shades and Styles", "Together in Respect", "Paper Boats", "Porch Light On",
+			"Northern Lights", "Velvet Horizon", "Quiet Hours", "Stay or Leave",
+			"Midnight Echoes", "Last Ferry Home", "Neon Rain", "Golden Hour",
+			"Silver Lining", "Ocean Drive", "Amber Waves", "Afterglow",
+		}
+		artists := []string{
+			"Aman", "evaiena", "The Polar Lights", "keelz",
+			"small sketch", "Luna", "Milo", "Sora",
+		}
+		var tracks []music.Track
+		for i, name := range titles {
+			url := fmt.Sprintf("cover:sc-lk-%d", i)
+			pair := palettePairs[i%len(palettePairs)]
+			giveCover(a, url, coverImage(pair[0], pair[1]))
+			tr := song(fmt.Sprintf("lk-%d", i), name)
+			tr.Artists = []music.Artist{{ID: fmt.Sprintf("a-%d", i), Name: artists[i%len(artists)]}}
+			tr.Album = music.Album{ID: fmt.Sprintf("al-%d", i), Name: "Selected Works", ImageURL: url}
+			tr.Duration = 200000
+			tracks = append(tracks, tr)
+		}
+		a.likedList = tracks
+		a.likedPaged.loaded = true
+		a.route.Set(route{page: pageLiked, src: "fake"})
+		a.pl.Cue(tracks)
+		a.pl.Hold(64 * time.Second)
+		a.playbarVisible.Set(true)
+		tt := ui.NewTester(a.view, 1180, 780)
+		tt.SetDark(false)
+		settled(tt)
+		saveFrame(t, dir, "showcase-liked.png", tt.Image())
+	}
+}
