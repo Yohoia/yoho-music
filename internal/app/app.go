@@ -274,6 +274,9 @@ type app struct {
 	volumeOpen      *ui.Signal[bool] // the volume popover of the player bar shows
 	mutedFrom       float64
 	playbarExpanded *ui.Signal[bool] // true = expanded 900pt pill, false = compact 328pt capsule
+	playbarVisible  *ui.Signal[bool] // false at launch & after idle pause; true when playing or clicked
+	playbarHover    *ui.Signal[bool] // pointer is over the visible Playbar dock
+	playbarSnap     bool             // snap Playbar immediately to rest (e.g. when Now Playing closes)
 	playbarSpin     playbarSpinState // rotating circular cover & compact equalizer phase
 
 	rowBars barState
@@ -349,6 +352,8 @@ func newApp() *app {
 		volume:          ui.NewSignal(0.8),
 		volumeOpen:      ui.NewSignal(false),
 		playbarExpanded: ui.NewSignal(true),
+		playbarVisible:  ui.NewSignal(false),
+		playbarHover:    ui.NewSignal(false),
 		underBottom:     ui.NewSignal(false),
 		settingsRev:     ui.NewSignal(0),
 		updaterRev:      ui.NewSignal(0),

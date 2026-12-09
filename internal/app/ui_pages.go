@@ -609,19 +609,6 @@ func (a *app) playInOrder(tracks []music.Track) {
 // likedPage shows the listener's liked songs as a skiper73-style Infinite Canvas.
 func (a *app) likedPage() {
 	lib := a.library
-	header := func() {
-		p := a.pal
-		collectionHero(collectionHeroBottom, func() {
-			a.collectionHeroCover(func() {
-				ui.Icon(iconHeartFill).Style(style.Width(72), style.Height(72))
-			}, style.Align(style.Center), style.Justify(style.Center), style.TextColor(white),
-				ui.GradientFill(ui.LinearGradient{Angle: 135, From: style.Hex("#fa2cd1"), To: style.Hex("#802be4")}),
-			)
-		}, func() {
-			ui.Text(T("Playlist")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.muted))
-			ui.Text(a.builtinTitle("liked")).Style(style.FontSize(28), style.FontWeight(700), style.LetterSpacing(-0.5))
-		})
-	}
 	ui.Dynamic(func() {
 		lib.likedRev.Get()
 		if !lib.likedPaged.loaded {
@@ -629,7 +616,7 @@ func (a *app) likedPage() {
 				a.centered(lib.likedPaged.err, func() { a.loadLikedPage(lib) })
 				return
 			}
-			a.trackSkeleton(a.pageShimmer(), true, header)
+			a.likedInfiniteCanvasSkeleton()
 			return
 		}
 		if len(lib.likedList) == 0 {

@@ -114,6 +114,70 @@ func canvasTrackIndex(wc, wr, n, rowStride int) int {
 	return modIdx(wc+wr*rowStride, n)
 }
 
+// likedInfiniteCanvasSkeleton renders a matching 5x3 skiper73 gallery shimmer
+// on the same neutral canvas backdrop so the first load of Liked Songs never
+// flashes the legacy track-list layout.
+func (a *app) likedInfiniteCanvasSkeleton() {
+	c := ui.Current()
+	sz := c.Size()
+	sh := a.pageShimmer()
+
+	ui.Box().Key("liked-canvas-skeleton").Style(
+		s.Width(s.Fill), s.Height(s.Fill),
+		s.Overflow(s.Clip),
+		s.Background(canvasBgColor),
+	).Children(func() {
+		ui.Box().Style(
+			s.Position(s.Absolute), s.Top(0), s.Left(0),
+			ui.LivePose(func() s.Transform {
+				win := sz.Get()
+				slot, _, _ := canvasMetrics(win.Width)
+				return s.Transform{
+					X: (win.Width - slot) / 2,
+					Y: (win.Height - slot) / 2,
+				}
+			}),
+		).Children(func() {
+			for wc := -2; wc <= 2; wc++ {
+				for wr := -1; wr <= 1; wr++ {
+					col, row := wc, wr
+					ui.Box().Key(fmt.Sprintf("canvas-skel-%d-%d", col, row)).Style(
+						s.Position(s.Absolute), s.Left(0), s.Top(0),
+						s.Width(func() s.Length { slot, _, _ := canvasMetrics(sz.Get().Width); return s.Length(slot) }),
+						s.Height(func() s.Length { slot, _, _ := canvasMetrics(sz.Get().Width); return s.Length(slot) }),
+						s.Radius(2),
+						s.Pose(func() s.Transform {
+							_, _, pitch := canvasMetrics(sz.Get().Width)
+							return s.Transform{X: float32(col) * pitch, Y: float32(row) * pitch}
+						}),
+					).Draw(func(pr *ui.Painter, r ui.Rect) {
+						sh.paint(pr, r, 2)
+					})
+				}
+			}
+		})
+
+		ui.Box().Key("liked-skel-top-mist").Style(
+			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
+			s.Height(categoryHeaderHeight),
+		).PassThrough(true).Children(func() {
+			ui.Box().Style(
+				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+				ui.GradientFill(canvasTopFade),
+			).PassThrough(true)
+		})
+		ui.Box().Key("liked-skel-bottom-mist").Style(
+			s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0),
+			s.Height(116),
+		).PassThrough(true).Children(func() {
+			ui.Box().Style(
+				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+				ui.GradientFill(canvasBottomFade),
+			).PassThrough(true)
+		})
+	})
+}
+
 // likedInfiniteCanvas renders Liked Songs as a skiper73 Infinite Canvas:
 // pure 2D GPU-translated gallery wrapping infinitely in all directions.
 func (a *app) likedInfiniteCanvas(tracks []music.Track) {
@@ -549,7 +613,8 @@ func (a *app) likedInfiniteCanvas(tracks []music.Track) {
 			).PassThrough(true)
 		})
 
-		// Bottom floating Spin dock hovering cleanly above the player bar.
+		// Bottom floating Spin dock pinned cleanly at its fixed position above
+		// the player bar area, staying stationary regardless of Playbar state.
 		ui.Row().Key("liked-wall-dock-wrap").Style(
 			s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(playerBarHeight+14),
 			s.ZIndex(40), s.Justify(s.Center),

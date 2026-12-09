@@ -430,6 +430,7 @@ var zhCN = map[string]string{
 	"Update %s":           "更新 %s",
 	"Update":              "更新",
 	"Removing…":           "正在移除…",
+	"Show Playbar":        "显示播放条",
 	"Spin Wall":           "转一转",
 	"Spinning…":           "转动中…",
 	"Drag or scroll to drift · Click to preview": "拖拽或滚轮漫游 · 点击试听",

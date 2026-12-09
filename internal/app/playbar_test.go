@@ -115,6 +115,7 @@ func TestPlaybarWaveformScrubAndPreview(t *testing.T) {
 func TestPlaybarVolumePopoverMute(t *testing.T) {
 	a := newTestApp()
 	a.pl.Cue([]music.Track{song("1", "宝船", "DOUDOU")})
+	a.playbarVisible.Set(true)
 	a.volume.Set(0.72)
 
 	tt := ui.NewTester(a.view, 1180, 780)
@@ -166,7 +167,8 @@ func TestPlaybarLocalAddButtons(t *testing.T) {
 
 	// Start playing: the right circular "+" button takes over beside the Playbar.
 	a.pl.Cue([]music.Track{song("1", "一")})
-	tt.Advance(400 * time.Millisecond)
+	a.playbarVisible.Set(true)
+	tt.Advance(550 * time.Millisecond)
 	tt.Frame()
 	if err := tt.Click("Add a Music Folder"); err != nil {
 		t.Fatalf("playing + circle button missing: %v", err)
@@ -219,10 +221,161 @@ func TestPlaybarIdleAndReduceMotionBudget(t *testing.T) {
 	}
 }
 
+// By default the floating Playbar starts hidden with no resting circle; hovering
+// the bottom-center region reveals the circular Show Playbar orb and pastel
+// aurora mist, clicking the orb blooms the full Playbar with the skiper46
+// liquid-droplet animation, and leaving playback paused auto-hides it with zero
+// idle frames.
+func TestPlaybarHiddenByDefaultHoverRevealAndIdleAutoHide(t *testing.T) {
+	a := newTestApp()
+	a.pl.Cue([]music.Track{song("1", "宝船", "DOUDOU")})
+
+	tt := ui.NewTester(a.view, 1180, 780)
+	settled(tt)
+
+	// 1. Default launch state is hidden (no orb and no Playbar).
+	if a.playbarVisible.Peek() {
+		t.Fatal("playbar should start hidden by default when paused")
+	}
+	if _, ok := tt.Find("Progress"); ok {
+		t.Fatal("hidden playbar should not expose Progress at launch")
+	}
+	if _, ok := tt.Find(T("Show Playbar")); ok {
+		t.Fatal("hidden playbar should not show circular orb at rest")
+	}
+	tt.Advance(time.Second / 60)
+	if tt.FrameRequested() {
+		t.Fatal("hidden playbar at launch asked for idle frames")
+	}
+
+	// 2. Hovering the bottom-center zone reveals the circular orb without opening full Playbar yet.
+	tt.MoveTo(ui.Point{X: 590, Y: 755})
+	for range 25 {
+		tt.Advance(20 * time.Millisecond)
+	}
+	tt.Frame()
+	if _, ok := tt.Find(T("Show Playbar")); !ok {
+		t.Fatal("hovering bottom-center zone did not reveal circular Show Playbar orb")
+	}
+	if a.playbarVisible.Peek() {
+		t.Fatal("hovering bottom zone should only show orb before click")
+	}
+
+	// 3. Moving away without clicking hides the orb cleanly with 0 idle frames.
+	tt.MoveTo(ui.Point{X: 200, Y: 200})
+	for range 30 {
+		tt.Advance(20 * time.Millisecond)
+	}
+	settled(tt)
+	if _, ok := tt.Find(T("Show Playbar")); ok {
+		t.Fatal("circular orb stayed visible after leaving bottom hover zone")
+	}
+	tt.Advance(time.Second / 60)
+	if tt.FrameRequested() {
+		t.Fatal("retracted orb/aurora still asked for idle frames")
+	}
+
+	// 4. Hover again and click the circular orb -> blooms full Playbar.
+	tt.MoveTo(ui.Point{X: 590, Y: 755})
+	for range 25 {
+		tt.Advance(20 * time.Millisecond)
+	}
+	tt.Frame()
+	if err := tt.Click(T("Show Playbar")); err != nil {
+		t.Fatalf("clicking circular Show Playbar orb failed: %v", err)
+	}
+	for range 35 {
+		tt.Advance(20 * time.Millisecond)
+	}
+	settled(tt)
+	if !a.playbarVisible.Peek() {
+		t.Fatal("clicking Show Playbar orb did not open Playbar")
+	}
+	if _, ok := tt.Find("Progress"); !ok {
+		t.Fatal("expanded playbar missing Progress after liquid bloom")
+	}
+
+	// 5. Moving pointer away while paused auto-hides after playbarIdleHideDelay.
+	tt.MoveTo(ui.Point{X: 200, Y: 200})
+	tt.Frame()
+	tt.Advance(playbarIdleHideDelay / 2)
+	tt.Frame()
+	if !a.playbarVisible.Peek() {
+		t.Fatal("playbar hid before playbarIdleHideDelay elapsed")
+	}
+	tt.Advance(playbarIdleHideDelay/2 + 100*time.Millisecond)
+	for range 35 {
+		tt.Advance(20 * time.Millisecond)
+	}
+	settled(tt)
+	if a.playbarVisible.Peek() {
+		t.Fatal("paused playbar did not auto-hide after playbarIdleHideDelay")
+	}
+	if _, ok := tt.Find("Progress"); ok {
+		t.Fatal("auto-hidden playbar still exposes Progress")
+	}
+
+	// 6. Starting playback wakes the Playbar; pausing hides it after playbarIdleHideDelay.
+	out := audio.NewPlayer(&silence{})
+	out.SetVolume(0)
+	out.Play()
+	a.pl.Attach(out)
+	defer out.Close()
+	for range 35 {
+		tt.Advance(20 * time.Millisecond)
+	}
+	settled(tt)
+	if !a.playbarVisible.Peek() {
+		t.Fatal("starting playback did not reveal Playbar")
+	}
+	a.pl.TogglePlay() // pause
+	tt.Frame()
+	tt.Advance(playbarIdleHideDelay + 100*time.Millisecond)
+	for range 35 {
+		tt.Advance(20 * time.Millisecond)
+	}
+	settled(tt)
+	if a.playbarVisible.Peek() {
+		t.Fatal("paused playbar did not auto-hide after playbarIdleHideDelay")
+	}
+	tt.Advance(time.Second / 60)
+	if tt.FrameRequested() {
+		t.Fatal("auto-hidden playbar still asked for idle frames")
+	}
+}
+
 // With MM_FRAMES set, saves Playbar states (light/dark expanded, hover preview,
-// compact capsule, volume capsule, and Local Music + Add / + circle) for review.
+// compact capsule, volume capsule, Local Music + Add / + circle, bottom-hover
+// pastel aurora orb, and skiper46 liquid-droplet emergence keyframes).
 func TestPlaybarFrames(t *testing.T) {
 	dir := framesDir(t)
+
+	// 0. Bottom-hover pastel aurora + circular orb -> click -> skiper46 liquid emergence.
+	{
+		a := newTestApp()
+		tracks := framesTracks(a)
+		a.home = &music.Browse{Sections: []music.Section{{Title: "For You", Tracks: tracks[:4]}}}
+		a.pl.Cue(tracks)
+		a.pl.Seek(52 * time.Second)
+		tt := ui.NewTester(a.view, 1180, 780)
+		settled(tt)
+		saveFrame(t, dir, "playbar-liquid-hidden.png", tt.Image())
+
+		tt.MoveTo(ui.Point{X: 590, Y: 755})
+		for range 20 {
+			tt.Advance(20 * time.Millisecond)
+		}
+		tt.Frame()
+		saveFrame(t, dir, "playbar-liquid-orb-aurora.png", tt.Image())
+
+		_ = tt.Click(T("Show Playbar"))
+		tt.Frame()
+		tt.Advance(85 * time.Millisecond)
+		saveFrame(t, dir, "playbar-liquid-neck.png", tt.Image())
+
+		tt.Advance(105 * time.Millisecond)
+		saveFrame(t, dir, "playbar-liquid-bloom.png", tt.Image())
+	}
 
 	// 1. Light & Dark expanded Playbar with artwork & hover preview pill.
 	for _, dark := range []bool{false, true} {
@@ -232,6 +385,7 @@ func TestPlaybarFrames(t *testing.T) {
 			{Title: "For You", Tracks: tracks[:4]},
 		}}
 		a.pl.Cue(tracks)
+		a.playbarVisible.Set(true)
 		a.pl.Seek(52 * time.Second)
 		tt := ui.NewTester(a.view, 1180, 780)
 		tt.SetDark(dark)
@@ -254,6 +408,7 @@ func TestPlaybarFrames(t *testing.T) {
 		tracks := framesTracks(a)
 		a.home = &music.Browse{Sections: []music.Section{{Title: "For You", Tracks: tracks[:4]}}}
 		a.pl.Cue(tracks)
+		a.playbarVisible.Set(true)
 		a.pl.Hold(52 * time.Second)
 		a.playbarExpanded.Set(false)
 		tt := ui.NewTester(a.view, 1180, 780)
@@ -267,6 +422,7 @@ func TestPlaybarFrames(t *testing.T) {
 		a := newTestApp()
 		tracks := framesTracks(a)
 		a.pl.Cue(tracks)
+		a.playbarVisible.Set(true)
 		a.pl.Seek(52 * time.Second)
 		a.volume.Set(0.68)
 		tt := ui.NewTester(a.view, 1180, 780)
@@ -289,8 +445,9 @@ func TestPlaybarFrames(t *testing.T) {
 		saveFrame(t, dir, "playbar-local-idle.png", tt.Image())
 
 		a.pl.Cue(tracks)
+		a.playbarVisible.Set(true)
 		a.pl.Seek(52 * time.Second)
-		tt.Advance(450 * time.Millisecond)
+		tt.Advance(650 * time.Millisecond)
 		tt.Frame()
 		saveFrame(t, dir, "playbar-local-playing.png", tt.Image())
 	}

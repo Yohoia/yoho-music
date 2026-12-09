@@ -245,12 +245,17 @@ func (a *app) view() {
 		}
 	})
 
-	// Keep the window buttons light over Now Playing's dark backdrop.
+	// Keep the window buttons light over Now Playing's dark backdrop, and
+	// wake the Playbar as Now Playing closes so its flying cover lands cleanly.
 	npOpen := ui.NewMemo(func() bool {
 		return a.nowPlaying.Get() && a.ps.track.Get() != nil
 	})
-	ui.Watch(npOpen.Get, func(open, _ bool) {
+	ui.Watch(npOpen.Get, func(open, was bool) {
 		a.syncNPButtons(open)
+		if was && !open && a.settings.GrowFromCover && a.ps.track.Peek() != nil {
+			a.playbarSnap = true
+			a.playbarVisible.Set(true)
+		}
 	})
 
 	// Keep the notch and other windows in step with playback.

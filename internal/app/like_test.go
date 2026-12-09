@@ -26,6 +26,7 @@ func TestLikeFromPlayerBar(t *testing.T) {
 	fake(a).like = func(id string, like bool) error { calls <- like; return nil }
 	a.account = &music.Account{ID: "1", Name: "小明"}
 	a.pl.Cue([]music.Track{song("7", "宝船", "DOUDOU")})
+	a.playbarVisible.Set(true)
 	a.pl.SetLyrics(nil)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Advance(time.Second)
@@ -67,6 +68,7 @@ func TestLikeEpisode(t *testing.T) {
 	fake(a).likeEpisode = func(id string, like bool) error { calls <- call{id, like}; return nil }
 	a.account = &music.Account{ID: "1"}
 	a.pl.Cue([]music.Track{{ID: "13", Name: "第一期", ShowID: "5", Duration: 600000}})
+	a.playbarVisible.Set(true)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -102,6 +104,7 @@ func TestNoLikeForEpisodeSourceCantLike(t *testing.T) {
 	fake(a).like = func(string, bool) error { t.Error("liked the episode as a song"); return nil }
 	a.account = &music.Account{ID: "1"}
 	a.pl.Cue([]music.Track{{ID: "13", Name: "第一期", ShowID: "5", Duration: 600000}})
+	a.playbarVisible.Set(true)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -193,6 +196,7 @@ func TestLikeGoesBack(t *testing.T) {
 	fake(a).like = func(string, bool) error { return errors.New("offline") }
 	a.account = &music.Account{ID: "1"}
 	a.pl.Cue([]music.Track{song("7", "宝船")})
+	a.playbarVisible.Set(true)
 	a.pl.SetLyrics(nil)
 	tt := ui.NewTester(a.view, 1200, 800)
 	settled(tt)

@@ -227,6 +227,7 @@ func TestHeartOfASongOfAnotherSource(t *testing.T) {
 	tr := song("7", "宝船")
 	tr.Source = "other"
 	a.pl.Cue([]music.Track{tr})
+	a.playbarVisible.Set(true)
 	a.pl.SetLyrics(nil)
 	tt := ui.NewTester(a.view, 1200, 800)
 	settled(tt)
@@ -244,6 +245,7 @@ func TestHiddenWithoutCapability(t *testing.T) {
 	// The song's own heart, for a page that has no other.
 	playing := func(a *app) {
 		a.pl.Cue([]music.Track{song("7", "宝船")})
+		a.playbarVisible.Set(true)
 		a.pl.SetLyrics(nil)
 	}
 	page := func(r route) func(a *app) { return func(a *app) { a.route.Set(r) } }

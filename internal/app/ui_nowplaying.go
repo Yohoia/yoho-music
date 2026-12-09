@@ -106,6 +106,10 @@ func (a *app) nowPlayingLayer(npOpen *ui.Memo[bool]) {
 			openAnim.Animate(target, ui.Animation{Spring: npSpring})
 		}
 		if !open {
+			if a.settings.GrowFromCover && a.ps.track.Peek() != nil {
+				a.playbarSnap = true
+				a.playbarVisible.Set(true)
+			}
 			a.npHeld.Set(false)
 			a.npPull = 0
 			pullAnim.Animate(0, ui.Animation{Spring: npSpring})
