@@ -1,72 +1,89 @@
 <p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="Yoho Music — a native desktop music player written in Go 1.27 and MyGo with no WebView. Local files out of the box, everything else from JS/TS plugins.">
+  <img src="./assets/readme/hero-v2.svg" width="100%" alt="Yoho Music — a native desktop music player written in Go 1.27 and MyGo with fluid spring motion, zero WebView, local playback out of the box, and zero-build JS/TS plugins.">
 </p>
 
 <p align="center">
-  <a href="#quick-start">Quick Start</a> ·
+  <strong>English</strong> · <a href="./README_zh.md">简体中文</a>
+</p>
+
+<p align="center">
+  <a href="#discovery--cover-stages">Discovery</a> ·
+  <a href="#infinite-canvas--liquid-playbar">Canvas &amp; Playbar</a> ·
+  <a href="#now-playing--retro-decks">Now Playing</a> ·
   <a href="#features">Features</a> ·
   <a href="#plugins">Plugins</a> ·
-  <a href="#podcast-captions">Podcast Captions</a> ·
-  <a href="#architecture--development">Architecture</a> ·
-  <a href="#license">License</a>
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#architecture--development">Architecture</a>
 </p>
 
-<p align="center">
-  <img src="./assets/readme/showcase.png" width="100%" alt="Six real Yoho Music views rendered by the native MyGo engine: Home Discovery Stage with Radio deck and aurora reveal, Playlists 3D Coverflow, Liked Songs Infinite Canvas with floating frosted Playbar, Now Playing word-by-word lyric stage, Retro Vinyl turntable player, and Retro Cassette deck player.">
-</p>
-
-**Yoho Music** is a native desktop music player written in **Go 1.27** with **[MyGo](https://github.com/egoist/mygo)** (`v1.0.0-beta.4`) — **no WebView, no Electron**. Built around a sidebarless floating shell, native spring motion, interactive cover stages, and an auto-hiding frosted waveform Playbar, it plays your local audio library out of the box with embedded tags, artwork, and `.lrc` lyrics, stays completely idle when nothing moves, and extends to any music service through zero-build JavaScript or TypeScript plugins.
+**Yoho Music** is a native desktop music player written in **Go 1.27** with **[MyGo](https://github.com/egoist/mygo)** (`v1.0.0-beta.4`) — **no WebView, no Electron**. Built around a sidebarless floating shell, Kubai Line icons with native spring motion, interactive cover stages, and an auto-hiding frosted waveform Playbar, it plays your local audio library out of the box with embedded tags, artwork, and `.lrc` lyrics, stays completely idle when nothing moves, and extends to any music service through zero-build JavaScript or TypeScript plugins.
 
 ---
 
-## Quick Start
+<a id="discovery--cover-stages"></a>
+## Discovery & Interactive Cover Stages
 
-Requires **Go 1.27+** and **[Bun](https://bun.sh)** (used by `mygo` to evaluate [`mygo.config.ts`](mygo.config.ts)). Target platforms: **macOS 13+**, **Windows**, and **Linux**.
+A sidebarless achromatic paper & dark shell keeps the canvas focused on artwork. A frosted top-bar masthead pairs source switching, **Spotlight Search** (`⌘K`), **Peek** previews, and **Kubai Line** spring-animated controls with three signature browsing stages:
 
-```bash
-# Run in development (registers the yoho-music-dev:// URL scheme)
-go tool mygo dev
+- **Home Discovery Stage:** Lead **Personal Radio** swipe card stack with cover-harmonized backdrops, paired **My Music · Made For You** expandable Bento cards, and **Featured Playlists** that expand smoothly from narrow vertical strips into 1:1 square covers on hover.
+- **Playlists 3D Coverflow:** Dedicated headerless stage with a centered `Mine` / `Saved` capsule tab bar and momentum-driven perspective coverflow.
 
-# Package a native application bundle into build/
-go tool mygo build
+<p align="center">
+  <img src="./assets/readme/plate-discovery.png" width="100%" alt="Yoho Music Discovery and Interactive Cover Stages: Home with floating top-bar, Personal Radio swipe deck, paired Bento cards and bottom aurora mist; Featured Playlists expanding strips; and Playlists 3D Coverflow in dark mode.">
+</p>
 
-# Static checks and unit / UI tests
-go vet ./...
-go test ./internal/...
-```
+---
 
-> [!NOTE]
-> The macOS signing identity and update signing key belong to the app owner — see [`mygo.config.ts`](mygo.config.ts) and [`RELEASING.md`](RELEASING.md). Bundle identifier (`dev.yoho.music`), URL schemes (`yoho-music://` and `yoho-music-dev://`), and data/cache directories are scoped to Yoho Music.
+<a id="infinite-canvas--liquid-playbar"></a>
+## Infinite Canvas & Auto-Hiding Liquid Playbar
+
+- **Liked Songs Infinite Canvas:** Opens straight into a 2D infinite wrapping cover wall with momentum pan and wheel glide, top and bottom progressive blur mist, click-to-preview, and a floating **Spin Wall** dock to spin the gallery onto a random favorite.
+- **Auto-Hiding Liquid Aurora Playbar:** Hidden by default at launch and automatically tucked away after 30 seconds of paused inactivity (0 idle frames). Hovering the bottom-center edge wakes a **72pt pastel aurora mist** with frameless cascading upward chevrons (`︽`); clicking — or starting playback — morphs it like a liquid droplet into a frosted dark waveform scrubber with hover timestamp preview and a collapsible 328pt compact equalizer capsule.
+
+<p align="center">
+  <img src="./assets/readme/plate-canvas-playbar.png" width="100%" alt="Yoho Music Liked Songs Infinite Canvas with Spin Wall dock and frosted Playbar, plus four-step auto-hiding Playbar sequence: Bottom-Edge Aurora Hover, Liquid Droplet Morph, Frosted Waveform Bar, and Compact Capsule.">
+</p>
+
+---
+
+<a id="now-playing--retro-decks"></a>
+## Now Playing · Lyric Stage & Retro Decks
+
+Switch between a word-by-word synced **Lyric Stage** with cover-extracted atmospheric backdrops, a full-screen cover wall, and tactile **Retro Vinyl** turntable and **Retro Cassette** deck players with animated play/pause mechanics and live queues.
+
+<p align="center">
+  <img src="./assets/readme/plate-players.png" width="100%" alt="Yoho Music Now Playing word-by-word lyric stage with cover-extracted backdrop, Retro Vinyl turntable player, and Retro Cassette deck player.">
+</p>
 
 ---
 
 <a id="features"></a>
-<p align="center">
-  <img src="./assets/readme/section-features.svg" width="100%" alt="01 Built for Native Listening — floating shell, interactive cover stages, lyric stage, macOS notch, and on-device podcast captions.">
-</p>
+## Built for Native Listening
 
 | Area | What Yoho Music includes |
 | --- | --- |
-| **Floating Native Shell** | Sidebarless achromatic paper &amp; dark UI with a frosted top-bar masthead, **Kubai Line** icons with native spring motion, **Spotlight Search** (`⌘K`), **Peek** preview drawer, source switcher, and unified close controls. |
-| **Discovery &amp; Cover Stages** | Home **Personal Radio** swipe card stack, expandable **Bento Deck**, strip-to-square **Playlist Showcase**, **3D Coverflow** Playlists (`Mine` / `Saved`), and an **Infinite Canvas** Liked Songs cover wall with momentum pan/wheel, click-to-preview, and **Spin Wall**. |
-| **Floating Liquid Playbar** | Hidden at launch and auto-hides after 30s of paused inactivity; hovering the bottom edge reveals a pastel aurora mist and cascading upward chevrons that morph smoothly into a frosted dark waveform scrubber and collapsible compact capsule. |
-| **Now Playing &amp; Retro Decks** | Word-by-word synced lyric stage with dynamic cover backdrops, full-screen cover wall, **Retro Vinyl** turntable and **Retro Cassette** deck styles, queue, shuffle, and repeat. |
-| **Local Library &amp; Audio Engine** | Plays **MP3**, **FLAC**, **Ogg Vorbis**, **WAV**, and **ALAC / FLAC / AAC** in `.m4a` and `.aac` with embedded tags, artwork, and sidecar `.lrc` lyrics, plus on-disk stream cache, pause/seek crossfades, and loudness normalization. |
-| **Desktop Integration** | **macOS Notch** mini player (expands on hover), system tray controls, hardware media keys, achromatic **Settings** window, light/dark/system themes, and full session restore on relaunch. |
-| **On-Device Captions** | Real-time podcast transcription running locally via [`sherpa-onnx`](https://github.com/k2-fsa/sherpa-onnx) and **Qwen3-ASR** — audio never leaves your machine. |
+| **Floating Native Shell** | Sidebarless light/dark/system UI with frosted top-bar masthead, **Kubai Line** icons & native spring motion, **Spotlight Search** (`⌘K`), **Peek** drawer, source switcher, and unified close controls. |
+| **Discovery & Cover Stages** | Home **Personal Radio** swipe card stack, expandable **Bento Deck**, strip-to-square **Featured Playlists**, **3D Coverflow** Playlists (`Mine` / `Saved`), and **Infinite Canvas** Liked Songs cover wall with **Spin Wall**. |
+| **Liquid Aurora Playbar** | Hidden at launch & after 30s idle pause; bottom-edge hover reveals pastel aurora mist + cascading chevrons that morph smoothly into a frosted waveform scrubber and 328pt compact capsule. |
+| **Now Playing & Retro Decks** | Word-by-word synced lyric stage with dynamic cover backdrops, cover wall, **Retro Vinyl** and **Retro Cassette** decks, queue, shuffle, and repeat. |
+| **Local Library & Audio Engine** | Plays **MP3**, **FLAC**, **Ogg Vorbis**, **WAV**, and **ALAC / FLAC / AAC** in `.m4a` and `.aac` with embedded tags, artwork, and `.lrc` lyrics, plus on-disk stream cache, pause/seek crossfades, and loudness normalization. |
+| **Desktop Integration** | **macOS Notch** mini player (expands on hover), system tray controls, hardware media keys, achromatic **Settings** window, and full session restore on relaunch. |
+| **On-Device Podcast Captions** | Real-time local transcription via [`sherpa-onnx`](https://github.com/k2-fsa/sherpa-onnx) and **Qwen3-ASR** — audio never leaves your machine. |
 | **Languages** | Built-in **English** and **Simplified Chinese (简体中文)** UI, with first-class localization support for plugins. |
 
 ---
 
 <a id="plugins"></a>
-<p align="center">
-  <img src="./assets/readme/section-plugins.svg" width="100%" alt="02 Extensible Plugin System — one folder, plugin.json, and JS/TS with zero build step and scoped permissions.">
-</p>
+## Extensible Zero-Build Plugin System
 
-A plugin is just a folder inside Yoho Music's `plugins` directory (**Plugins > + Install > Show Plugins Folder**) containing a `plugin.json` manifest and a single JavaScript or TypeScript entry file. There is **nothing to build**, the same plugin runs across macOS, Windows, and Linux inside the embedded MoeJS runtime, and every host network domain or external binary must be explicitly declared.
+A plugin is just a folder inside Yoho Music's `plugins` directory (**Plugins > + Install > Show Plugins Folder**) containing a `plugin.json` manifest and a single JavaScript or TypeScript entry file. There is **nothing to build**, the same plugin runs across macOS, Windows, and Linux inside the embedded MoeJS runtime, and every host network domain or external binary must be explicitly declared and approved.
 
-- **Community Plugin Market &amp; GitHub Install:** Browse curated plugins in the 2-column **Plugins** market (backed by the official plugin registry and the `yoho-music-plugin` GitHub topic), inspect details and updates in-app, install by `owner/repo` or URL, or link with `yoho-music://install-plugin?repo=owner/repo` (`yoho-music-dev://` during `mygo dev`).
+- **Community Plugin Market & GitHub Install:** Browse curated plugins in the 2-column **Plugins** market (backed by the official plugin registry and the `yoho-music-plugin` GitHub topic), inspect capabilities, permissions, and updates in the detail modal, install by `owner/repo` or URL, or link with `yoho-music://install-plugin?repo=owner/repo` (`yoho-music-dev://` during `mygo dev`).
 - **Start from a working reference:** Copy [`examples/demo-plugin`](examples/demo-plugin) — it implements every plugin capability with sample data.
+
+<p align="center">
+  <img src="./assets/readme/plate-plugins.png" width="100%" alt="Yoho Music 2-column Community Plugin Market in light mode and glass Plugin Detail Modal with capabilities and scoped permission guard in dark mode.">
+</p>
 
 ### Minimal Plugin Example
 
@@ -258,13 +275,34 @@ Host your plugin in a public GitHub repository with `plugin.json` at the root an
 
 ---
 
+<a id="quick-start"></a>
+## Quick Start
+
+Requires **Go 1.27+** and **[Bun](https://bun.sh)** (used by `mygo` to evaluate [`mygo.config.ts`](mygo.config.ts)). Target platforms: **macOS 13+**, **Windows**, and **Linux**.
+
+```bash
+# Run in development (registers the yoho-music-dev:// URL scheme)
+go tool mygo dev
+
+# Package a native application bundle into build/
+go tool mygo build
+
+# Static checks and unit / UI tests
+go tool mygo vet .
+go vet ./...
+go test ./internal/...
+```
+
+> [!NOTE]
+> The macOS signing identity and update signing key belong to the app owner — see [`mygo.config.ts`](mygo.config.ts) and [`RELEASING.md`](RELEASING.md). Bundle identifier (`dev.yoho.music`), URL schemes (`yoho-music://` and `yoho-music-dev://`), and data/cache directories are scoped to Yoho Music.
+
+---
+
 <a id="architecture--development"></a>
-<p align="center">
-  <img src="./assets/readme/section-development.svg" width="100%" alt="03 Architecture and Development — Go 1.27 toolchain, directory layout, on-device sherpa-onnx libraries, and testing.">
-</p>
+## Architecture & Development
 
 <p align="center">
-  <img src="./assets/readme/architecture.svg" width="100%" alt="Yoho Music three-stage architecture diagram: internal/local and internal/plugin feed internal/music, internal/player, internal/lyrics, and internal/speech, driving the native MyGo UI in internal/app.">
+  <img src="./assets/readme/architecture-v2.svg" width="100%" alt="Yoho Music three-stage architecture diagram: internal/local and internal/plugin feed internal/music, internal/player, internal/lyrics, and internal/speech, driving the native MyGo desktop shell in internal/app.">
 </p>
 
 ### Repository Layout
@@ -278,7 +316,7 @@ yoho-music/
 │   ├── local/                 # Local audio scanner, tag/cover reader, format detection
 │   ├── music/                 # Shared domain types & HTTP artwork/audio helpers
 │   ├── player/                # Decoders (MP3/FLAC/Ogg/WAV/M4A/AAC), cache, fades & remote control
-│   ├── plugin/                # MoeJS JS/TS plugin host, permission guard, GitHub installer
+│   ├── plugin/                # MoeJS JS/TS plugin host, permission guard, registry & GitHub installer
 │   ├── lyrics/                # LRC & word-timed lyric parser
 │   ├── speech/                # On-device podcast captioning (sherpa-onnx, Qwen3-ASR, Silero VAD)
 │   └── i18n/                  # English & Simplified Chinese localization strings
@@ -286,7 +324,7 @@ yoho-music/
 ├── icon/                      # macOS layered AppIcon (.icon) and tray icon generators
 ├── resources/                 # Packaged app icons (icon.png, icon-dev.png)
 ├── scripts/sherpa/            # Native sherpa-onnx library packaging & signing tool
-└── assets/readme/             # README visual assets & native UI captures
+└── assets/readme/             # README visual plates & vector graphics
 ```
 
 <a id="podcast-captions"></a>
