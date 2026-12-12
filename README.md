@@ -7,6 +7,8 @@
 </p>
 
 <p align="center">
+  <a href="https://music.yohoia.cn/">Website &amp; interactive demos</a> ·
+  <a href="https://music.yohoia.cn/#download-section">Download</a> ·
   <a href="#discovery--cover-stages">Discovery</a> ·
   <a href="#infinite-canvas--liquid-playbar">Canvas &amp; Playbar</a> ·
   <a href="#now-playing--retro-decks">Now Playing</a> ·
@@ -278,7 +280,9 @@ Host your plugin in a public GitHub repository with `plugin.json` at the root an
 <a id="quick-start"></a>
 ## Quick Start
 
-Requires **Go 1.27+** and **[Bun](https://bun.sh)** (used by `mygo` to evaluate [`mygo.config.ts`](mygo.config.ts)). Target platforms: **macOS 13+**, **Windows**, and **Linux**.
+Download a **macOS 13+** Universal DMG, a **Windows** x64 or ARM64 portable ZIP, or a **Linux** x64 or ARM64 archive from the [official download page](https://music.yohoia.cn/#download-section). The macOS download is a preview build without Apple notarization. The download page includes SHA-256 checksums.
+
+Building from source requires **Go 1.27+** and **[Bun](https://bun.sh)** (used by `mygo` to evaluate [`mygo.config.ts`](mygo.config.ts)).
 
 ```bash
 # Run in development (registers the yoho-music-dev:// URL scheme)
@@ -324,6 +328,7 @@ yoho-music/
 ├── icon/                      # macOS layered AppIcon (.icon) and tray icon generators
 ├── resources/                 # Packaged app icons (icon.png, icon-dev.png)
 ├── scripts/sherpa/            # Native sherpa-onnx library packaging & signing tool
+├── website/                   # Landing page, interactive demos, and downloads
 └── assets/readme/             # README visual plates & vector graphics
 ```
 
@@ -342,6 +347,8 @@ gh release create sherpa-onnx-2.0.1 --repo Yohoia/yoho-music --prerelease --late
 ### Releases
 
 Managed by [`.github/workflows/release.yml`](.github/workflows/release.yml) — see [`RELEASING.md`](RELEASING.md) for version bumps, tagging, signing secrets, and draft release publishing.
+
+See the [website guide](website/README.md) for local development, static deployment, and maintenance of the website's download packages.
 
 ---
 

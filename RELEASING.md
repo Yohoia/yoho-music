@@ -34,6 +34,10 @@ Releases are built by [`.github/workflows/release.yml`](.github/workflows/releas
 
    Installed apps only pick up the update once it's published.
 
+## Website downloads
+
+The [website download page](https://music.yohoia.cn/#download-section) serves versioned packages from the website host. Follow the [website deployment guide](website/README.md) to publish the matching downloads and checksum manifest when updating the site. App updates are distributed through the GitHub release workflow above.
+
 ## Secrets
 
 The workflow needs these repository secrets. They are Yoho Music's own: the macOS certificate is the fork owner's Developer ID (set as `signingIdentity` and `notarize` in `mygo.config.ts`), and `MYGO_UPDATER_PRIVATE_KEY` is the private key of the update key pair whose public key is `updates.publicKey` there. Generate the pair with `go tool mygo keygen`; release builds signed with another key are refused by installed apps.

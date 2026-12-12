@@ -7,6 +7,8 @@
 </p>
 
 <p align="center">
+  <a href="https://music.yohoia.cn/">官网与交互演示</a> ·
+  <a href="https://music.yohoia.cn/#download-section">下载客户端</a> ·
   <a href="#发现页与交互舞台">发现与舞台</a> ·
   <a href="#无限画布与极光悬浮播放条">无限画布与播放条</a> ·
   <a href="#歌词舞台与复古播放器">正在播放</a> ·
@@ -133,7 +135,9 @@ export function stream({ id, quality }) {
 <a id="快速开始"></a>
 ## 快速开始
 
-需要 **Go 1.27+** 与 **[Bun](https://bun.sh)**（`mygo` 用于解析 [`mygo.config.ts`](mygo.config.ts)）。支持 **macOS 13+**、**Windows** 与 **Linux**。
+从[官网下载区](https://music.yohoia.cn/#download-section)获取 **macOS 13+** 通用 DMG、**Windows** x64 或 ARM64 便携 ZIP，以及 **Linux** x64 或 ARM64 压缩包。macOS 安装包为尚未取得 Apple 公证的预览构建。下载区提供 SHA-256 校验值。
+
+从源码构建需要 **Go 1.27+** 与 **[Bun](https://bun.sh)**（`mygo` 用于解析 [`mygo.config.ts`](mygo.config.ts)）。
 
 ```bash
 # 开发模式运行（自动注册 yoho-music-dev:// URL Scheme）
@@ -179,6 +183,7 @@ yoho-music/
 ├── icon/                      # macOS 分层 AppIcon (.icon) 与托盘图标生成工具
 ├── resources/                 # 打包用应用图标（icon.png、icon-dev.png）
 ├── scripts/sherpa/            # sherpa-onnx 原生库打包与签名脚本
+├── website/                   # 官网、交互演示与客户端下载入口
 └── assets/readme/             # README 视觉展示板与矢量图资源
 ```
 
@@ -189,6 +194,8 @@ yoho-music/
 ### 版本发布
 
 由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 自动化管理，详见 [`RELEASING.md`](RELEASING.md)。
+
+官网的本地开发、静态部署和下载包维护见[官网维护指南](website/README.md)。
 
 ---
 
