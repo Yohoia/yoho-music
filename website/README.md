@@ -2,6 +2,8 @@
 
 [music.yohoia.cn](https://music.yohoia.cn/) 使用 Next.js App Router、React、TypeScript、CSS Modules 和 Motion for React。首页的发现、封面舞台、悬浮播放条、插件和播放器演示在浏览器内运行。支持试听的演示共用一套示例曲目与播放状态。页面以静态文件部署，交互资源位于 `public/assets/`。
 
+首页由 `app/page.tsx` 组合，页面区块位于 `app/components/`。交互演示、共用播放器和各自的 CSS Modules 集中在 `app/components/demos/`，示例音频、封面和图标位于 `public/assets/demo/`。
+
 ## 本地开发
 
 在 `website/` 下使用 Node.js 20.9 或更新版本。

@@ -6,7 +6,7 @@ import {
   CoverArt, DemoIcon, DemoWaveform, Transport, formatDemoTime, useDemoPlayer,
 } from './DemoPlayer';
 import styles from './PlaybarDemo.module.css';
-import shared from './Shared.module.css';
+import shared from '../Shared.module.css';
 
 const previews = [
   { value: 'hidden', label: '极光唤醒' },

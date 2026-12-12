@@ -2,9 +2,9 @@
 
 import { motion, useReducedMotion } from 'motion/react';
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { CoverWall } from './CoverWall';
-import { PlayerModes } from './PlayerModes';
-import { PluginDemo } from './PluginDemo';
+import { CoverWall } from './demos/CoverWall';
+import { PlayerModes } from './demos/PlayerModes';
+import { PluginDemo } from './demos/PluginDemo';
 import styles from './Features.module.css';
 import shared from './Shared.module.css';
 
@@ -12,28 +12,25 @@ const features = [
   {
     key: 'canvas',
     label: '无限画布',
+    Demo: CoverWall,
     title: ['二维封面墙，', '自由漫游。'],
     description: '拖动封面墙，或用方向键继续漫游。点一张封面选曲，也可以转一转，让画布替你选。',
   },
   {
     key: 'lyrics',
     label: '歌词与唱机',
+    Demo: PlayerModes,
     title: ['逐字歌词，', '与复古唱机。'],
     description: '切换歌词、黑胶或磁带。播放器的底色随封面变化，进度、歌词高亮和唱机一起响应播放。',
   },
   {
     key: 'plugins',
     label: '插件生态',
+    Demo: PluginDemo,
     title: ['一个文件夹，', '扩展任意音源。'],
     description: '在社区列表里挑一个示例插件，查看它申请访问的域名，再体验安装和授权流程。',
   },
 ] as const;
-
-const demos = {
-  canvas: CoverWall,
-  lyrics: PlayerModes,
-  plugins: PluginDemo,
-};
 
 export function Features() {
   const [selected, setSelected] = useState(0);
@@ -91,24 +88,21 @@ export function Features() {
         <div className={styles.splitStageWrap}>
           <div className={styles.stageAurora} aria-hidden="true" />
           <div className={styles.darkStage}>
-            {features.map(({ key }, index) => {
-              const Demo = demos[key];
-              return (
-                <motion.div
-                  key={key}
-                  className={styles.stagePanel}
-                  id={`feature-panel-${key}`}
-                  role="tabpanel"
-                  aria-labelledby={`feature-tab-${key}`}
-                  hidden={index !== selected}
-                  initial={false}
-                  animate={{ opacity: index === selected ? 1 : 0 }}
-                  transition={{ duration: reduced ? 0 : 0.18 }}
-                >
-                  <Demo />
-                </motion.div>
-              );
-            })}
+            {features.map(({ key, Demo }, index) => (
+              <motion.div
+                key={key}
+                className={styles.stagePanel}
+                id={`feature-panel-${key}`}
+                role="tabpanel"
+                aria-labelledby={`feature-tab-${key}`}
+                hidden={index !== selected}
+                initial={false}
+                animate={{ opacity: index === selected ? 1 : 0 }}
+                transition={{ duration: reduced ? 0 : 0.18 }}
+              >
+                <Demo />
+              </motion.div>
+            ))}
           </div>
         </div>
       </div>

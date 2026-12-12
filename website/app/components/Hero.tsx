@@ -1,4 +1,4 @@
-import { DiscoveryDemo } from './DiscoveryDemo';
+import { DiscoveryDemo } from './demos/DiscoveryDemo';
 import styles from './Hero.module.css';
 import shared from './Shared.module.css';
 

@@ -1,10 +1,10 @@
 import Image from 'next/image';
-import { DemoPlayer } from './components/DemoPlayer';
+import { DemoPlayer } from './components/demos/DemoPlayer';
 import { Download } from './components/Download';
 import { Features } from './components/Features';
 import { Gallery } from './components/Gallery';
 import { Hero } from './components/Hero';
-import { PlaybarDemo } from './components/PlaybarDemo';
+import { PlaybarDemo } from './components/demos/PlaybarDemo';
 import styles from './components/Shared.module.css';
 
 export default function Home() {

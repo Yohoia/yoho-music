@@ -3,7 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useState, type CSSProperties } from 'react';
 import { CoverArt, DemoLyrics, DemoWaveform, Transport, formatDemoTime, useDemoPlayer } from './DemoPlayer';
-import styles from './Features.module.css';
+import styles from './PlayerModes.module.css';
 
 const modes = [
   { value: 'lyrics', label: '逐字歌词' },
